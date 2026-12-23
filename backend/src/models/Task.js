@@ -7,6 +7,11 @@ const taskSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  tender: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tender',
+    index: true
+  },
   bidApplication: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'BidApplication',
@@ -34,18 +39,29 @@ const taskSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['todo', 'in_progress', 'review', 'completed'],
+    enum: ['todo', 'in_progress', 'review', 'completed', 'blocked'],
     default: 'todo'
   },
   priority: {
     type: String,
-    enum: ['low', 'medium', 'high', 'urgent'],
+    enum: ['low', 'medium', 'high', 'critical'],
     default: 'medium'
   },
   dueDate: {
     type: Date,
     required: true
   },
+  comments: [{
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    text: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+  }],
+  activityHistory: [{
+    action: { type: String, required: true },
+    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    details: { type: String, default: '' },
+    timestamp: { type: Date, default: Date.now }
+  }],
   isDeleted: {
     type: Boolean,
     default: false
@@ -57,3 +73,4 @@ const taskSchema = new mongoose.Schema({
 taskSchema.index({ organization: 1, assignedTo: 1, status: 1 });
 
 module.exports = mongoose.model('Task', taskSchema);
+

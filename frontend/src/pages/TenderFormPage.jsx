@@ -110,31 +110,7 @@ export default function TenderFormPage() {
     </div>
   );
 
-      setLoading(true);
 
-      const payload = {
-        ...form,
-        estimatedValue: { amount: parseFloat(form.estimatedValue) || 0, currency: 'USD' },
-        emd: { amount: parseFloat(form.emd) || 0, currency: 'USD' },
-        tenderFee: { amount: parseFloat(form.tenderFee) || 0, currency: 'USD' }
-      };
-
-      if (isEditing) {
-        await API.put(`/tenders/${id}`, payload);
-        setSuccessMsg('Tender updated successfully!');
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <Link to="/app/tenders/list" className="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">{isEditing ? 'Edit Tender / RFP' : 'Create New Tender'}</h1>
-            <p className="text-sm text-slate-500">Provide complete specifications, financial requirements, and submission deadlines.</p>
-          </div>
-        </div>
-      </div>
 
       {successMsg && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl flex items-center space-x-3">

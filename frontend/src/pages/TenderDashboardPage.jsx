@@ -212,9 +212,4 @@ export default function TenderDashboardPage() {
   );
 }
 
-      </div>
 
-  }
-
-  const summary = dashboard?.summary || { total: 0, active: 0, upcomingDeadlines: 0, expired: 0, applied: 0, won: 0, lost: 0 };
-  const recentTenders = dashboard?.recentTenders || [];

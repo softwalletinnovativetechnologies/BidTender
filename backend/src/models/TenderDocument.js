@@ -10,8 +10,7 @@ const tenderDocumentSchema = new mongoose.Schema({
   tender: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Tender',
-    required: true,
-    index: true
+    required: true
   },
   name: {
     type: String,
@@ -35,6 +34,11 @@ const tenderDocumentSchema = new mongoose.Schema({
     enum: ['rfp_document', 'amendment', 'pricing_template', 'specification', 'other'],
     default: 'rfp_document'
   },
+  extractedData: {
+    textContent: { type: String, default: '' },
+    summary: { type: String, default: '' },
+    extractedAt: { type: Date }
+  },
   uploadedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -48,6 +52,6 @@ const tenderDocumentSchema = new mongoose.Schema({
   timestamps: true
 });
 
-tenderDocumentSchema.index({ tender: 1 });
+tenderDocumentSchema.index({ organization: 1, tender: 1 });
 
 module.exports = mongoose.model('TenderDocument', tenderDocumentSchema);

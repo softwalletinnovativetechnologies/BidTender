@@ -14,23 +14,35 @@ const tenderSchema = new mongoose.Schema({
   },
   tenderNumber: {
     type: String,
-    required: [true, 'Please add tender/rfp number'],
+    required: [true, 'Please add tender/reference number'],
     trim: true
+  },
+  description: {
+    type: String,
+    required: [true, 'Please add tender description']
   },
   issuingAgency: {
     type: String,
-    required: [true, 'Please add issuing agency/client'],
+    required: [true, 'Please add issuing authority/department'],
     trim: true
   },
   category: {
     type: String,
     default: 'General'
   },
-  description: {
+  location: {
     type: String,
-    required: [true, 'Please add description']
+    default: ''
   },
   estimatedValue: {
+    amount: { type: Number, default: 0 },
+    currency: { type: String, default: 'USD' }
+  },
+  emd: {
+    amount: { type: Number, default: 0 },
+    currency: { type: String, default: 'USD' }
+  },
+  tenderFee: {
     amount: { type: Number, default: 0 },
     currency: { type: String, default: 'USD' }
   },
@@ -42,10 +54,42 @@ const tenderSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Please add submission deadline']
   },
+  openingDate: {
+    type: Date
+  },
   status: {
     type: String,
-    enum: ['draft', 'discovered', 'evaluating', 'bidding', 'submitted', 'won', 'lost', 'archived'],
-    default: 'discovered'
+    enum: ['Draft', 'Published', 'Under Review', 'Applied', 'Won', 'Lost', 'Cancelled', 'Expired', 'discovered', 'evaluating', 'bidding', 'submitted', 'archived'],
+    default: 'Draft'
+  },
+  eligibilityCriteria: [{
+    type: String
+  }],
+  requiredDocuments: [{
+    type: String
+  }],
+  technicalRequirements: [{
+    type: String
+  }],
+  financialRequirements: [{
+    type: String
+  }],
+  extractedInfo: {
+    rawText: { type: String, default: '' },
+    issuingAgency: { type: String, default: '' },
+    estimatedValue: { type: Number, default: 0 },
+    submissionDeadline: { type: Date },
+    emd: { type: Number, default: 0 },
+    tenderFee: { type: Number, default: 0 },
+    eligibilityCriteria: [{ type: String }],
+    requiredDocuments: [{ type: String }],
+    technicalRequirements: [{ type: String }],
+    financialRequirements: [{ type: String }],
+    extractedAt: { type: Date }
+  },
+  extractedInfoConfirmed: {
+    type: Boolean,
+    default: false
   },
   sourceUrl: {
     type: String,
@@ -79,6 +123,7 @@ const tenderSchema = new mongoose.Schema({
 
 tenderSchema.index({ organization: 1, status: 1 });
 tenderSchema.index({ organization: 1, submissionDeadline: 1 });
-tenderSchema.index({ title: 'text', description: 'text', issuingAgency: 'text' });
+tenderSchema.index({ organization: 1, category: 1 });
+tenderSchema.index({ title: 'text', description: 'text', issuingAgency: 'text', tenderNumber: 'text' });
 
 module.exports = mongoose.model('Tender', tenderSchema);

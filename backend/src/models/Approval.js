@@ -26,7 +26,7 @@ const approvalSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'approved', 'rejected'],
+    enum: ['pending', 'approved', 'rejected', 'changes_requested'],
     default: 'pending'
   },
   comments: {
@@ -37,6 +37,16 @@ const approvalSchema = new mongoose.Schema({
     type: String,
     default: 'Executive Review'
   },
+  level: {
+    type: Number,
+    default: 1
+  },
+  approvalHistory: [{
+    action: { type: String, required: true },
+    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    comments: { type: String, default: '' },
+    timestamp: { type: Date, default: Date.now }
+  }],
   decidedAt: {
     type: Date
   },
@@ -51,3 +61,4 @@ const approvalSchema = new mongoose.Schema({
 approvalSchema.index({ organization: 1, approver: 1, status: 1 });
 
 module.exports = mongoose.model('Approval', approvalSchema);
+

@@ -19,18 +19,37 @@ const bidApplicationSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['draft', 'in_progress', 'review', 'approved', 'submitted', 'won', 'lost'],
+    enum: ['draft', 'in_progress', 'review', 'approved', 'submitted', 'won', 'lost', 'rejected', 'withdrawn'],
     default: 'draft'
   },
   bidAmount: {
     amount: { type: Number, default: 0 },
     currency: { type: String, default: 'USD' }
   },
+  financialQuotation: {
+    amount: { type: Number, default: 0 },
+    currency: { type: String, default: 'USD' }
+  },
+  estimatedCost: { type: Number, default: 0 },
+  emdAmount: { type: Number, default: 0 },
+  securityDeposit: { type: Number, default: 0 },
+  performanceGuarantee: { type: Number, default: 0 },
+  processingFees: { type: Number, default: 0 },
+  otherExpenses: { type: Number, default: 0 },
+  paymentStatus: {
+    type: String,
+    enum: ['pending', 'paid', 'refunded', 'waived'],
+    default: 'pending'
+  },
   leadUser: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
   },
+  assignedTeam: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
   completionPercentage: {
     type: Number,
     min: 0,
@@ -44,6 +63,16 @@ const bidApplicationSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  internalRemarks: {
+    type: String,
+    default: ''
+  },
+  activityHistory: [{
+    action: { type: String, required: true },
+    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    details: { type: String, default: '' },
+    timestamp: { type: Date, default: Date.now }
+  }],
   isDeleted: {
     type: Boolean,
     default: false
@@ -56,3 +85,4 @@ bidApplicationSchema.index({ organization: 1, status: 1 });
 bidApplicationSchema.index({ tender: 1 });
 
 module.exports = mongoose.model('BidApplication', bidApplicationSchema);
+

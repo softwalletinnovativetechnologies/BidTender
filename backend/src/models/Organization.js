@@ -60,7 +60,6 @@ const organizationSchema = new mongoose.Schema({
   toObject: { virtuals: true }
 });
 
-organizationSchema.index({ slug: 1 });
 organizationSchema.index({ owner: 1 });
 
 module.exports = mongoose.model('Organization', organizationSchema);

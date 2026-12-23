@@ -10,8 +10,7 @@ const bidApplicationSchema = new mongoose.Schema({
   tender: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Tender',
-    required: true,
-    index: true
+    required: true
   },
   title: {
     type: String,

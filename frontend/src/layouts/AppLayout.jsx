@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Briefcase, CheckSquare, BarChart3, Settings, LogOut, Shield } from 'lucide-react';
+import { LayoutDashboard, FileText, Briefcase, CheckSquare, BarChart3, Settings, LogOut, Shield, Building2, Award, FolderArchive } from 'lucide-react';
 
 export default function AppLayout() {
   const navigate = useNavigate();
@@ -27,6 +27,18 @@ export default function AppLayout() {
           <Link to="/app/dashboard" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors">
             <LayoutDashboard className="w-5 h-5 text-brand-500" />
             <span>Dashboard</span>
+          </Link>
+          <Link to="/app/company/profile" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors">
+            <Building2 className="w-5 h-5 text-cyan-400" />
+            <span>Company Profile</span>
+          </Link>
+          <Link to="/app/company/qualifications" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors">
+            <Award className="w-5 h-5 text-amber-400" />
+            <span>Qualifications</span>
+          </Link>
+          <Link to="/app/company/documents" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors">
+            <FolderArchive className="w-5 h-5 text-indigo-400" />
+            <span>Document Repository</span>
           </Link>
           <Link to="/app/tenders" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors">
             <FileText className="w-5 h-5 text-blue-400" />

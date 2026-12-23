@@ -6,6 +6,9 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
+import CompanyProfilePage from './pages/CompanyProfilePage';
+import QualificationsPage from './pages/QualificationsPage';
+import DocumentRepositoryPage from './pages/DocumentRepositoryPage';
 
 export default function App() {
   return (
@@ -22,6 +25,9 @@ export default function App() {
         {/* App Dashboard & Shell Routes */}
         <Route path="/app" element={<AppLayout />}>
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="company/profile" element={<CompanyProfilePage />} />
+          <Route path="company/qualifications" element={<QualificationsPage />} />
+          <Route path="company/documents" element={<DocumentRepositoryPage />} />
           <Route path="tenders" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Tender Discovery & Listing</h2><p className="text-sm text-slate-500 mt-1">Prompt 7 module shell.</p></div>} />
           <Route path="bids" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Bid Application Pipeline</h2><p className="text-sm text-slate-500 mt-1">Prompt 8 module shell.</p></div>} />
           <Route path="tasks" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Tasks & Executive Approvals</h2><p className="text-sm text-slate-500 mt-1">Prompt 9 module shell.</p></div>} />

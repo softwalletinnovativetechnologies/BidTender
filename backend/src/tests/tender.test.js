@@ -41,6 +41,12 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
     otherToken = regRes2.body.data.token;
   }, 35000);
 
+  afterAll(async () => {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+    }
+  });
+
   test('1. Create Tender API', async () => {
     const res = await request(app)
       .post('/api/v1/tenders')

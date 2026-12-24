@@ -14,6 +14,7 @@ const tenderRoutes = require('./routes/tenderRoutes');
 const bidRoutes = require('./routes/bidRoutes');
 const taskApprovalRoutes = require('./routes/taskApprovalRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 // Load env vars if not test
 if (process.env.NODE_ENV !== 'test') {
@@ -47,6 +48,7 @@ app.use('/api/v1/tenders', tenderRoutes);
 app.use('/api/v1/bids', bidRoutes);
 app.use('/api/v1', taskApprovalRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1', adminRoutes);
 
 // Root route
 app.get('/', (req, res) => {

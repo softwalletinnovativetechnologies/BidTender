@@ -188,4 +188,35 @@ describe('BidTender Backend API Integration Tests - Prompt 6', () => {
     expect(res.body.success).toEqual(true);
     expect(Array.isArray(res.body.data)).toBe(true);
   });
+
+  test('10. User Role Validation & Login', async () => {
+    // Test that direct User model creation with role: 'admin' succeeds without validation error
+    const User = require('../models/User');
+    const bcrypt = require('bcryptjs');
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash('password123', salt);
+
+    const adminUser = await User.create({
+      name: 'Direct Admin Role User',
+      email: `admin_role_${Date.now()}@testorg.com`,
+      password: hashedPassword,
+      role: 'admin',
+      isVerified: true
+    });
+
+    expect(adminUser).toBeDefined();
+    expect(adminUser.role).toEqual('admin');
+
+    // Test Login with valid credentials
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        email: adminUser.email,
+        password: 'password123'
+      });
+
+    expect(loginRes.statusCode).toEqual(200);
+    expect(loginRes.body.success).toEqual(true);
+    expect(loginRes.body.data.user.role).toEqual('admin');
+  });
 });

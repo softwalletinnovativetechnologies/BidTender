@@ -24,12 +24,17 @@ export default function TenderDashboardPage() {
     }
   };
 
+  const summary = dashboard?.summary || { total: 0, active: 0, upcomingDeadlines: 0, expired: 0, applied: 0, won: 0, lost: 0 };
+  const recentTenders = dashboard?.recentTenders || [];
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600"></div>
       </div>
     );
+  }
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -112,6 +117,7 @@ export default function TenderDashboardPage() {
             <Award className="w-6 h-6" />
           </div>
         </div>
+      </div>
 
       {/* Secondary Status Counts */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -211,10 +217,3 @@ export default function TenderDashboardPage() {
     </div>
   );
 }
-
-      </div>
-
-  }
-
-  const summary = dashboard?.summary || { total: 0, active: 0, upcomingDeadlines: 0, expired: 0, applied: 0, won: 0, lost: 0 };
-  const recentTenders = dashboard?.recentTenders || [];

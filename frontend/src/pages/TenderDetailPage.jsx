@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import API from '../services/api';
-import { FileText, ArrowLeft, Upload, CheckCircle2, AlertCircle, Cpu, Download, ShieldCheck, Check } from 'lucide-react';
+import { FileText, ArrowLeft, Upload, CheckCircle2, AlertCircle, Cpu, Download, ShieldCheck, Check, Edit3, Trash2, Briefcase } from 'lucide-react';
 
 export default function TenderDetailPage() {
   const { id } = useParams();
@@ -22,20 +22,8 @@ export default function TenderDetailPage() {
     documentType: 'rfp_document'
   });
 
-  const [showExtractModal, setShowExtractModal] = useState(false);
-  const [selectedDocId, setSelectedDocId] = useState(null);
   const [extracting, setExtracting] = useState(false);
-
-  const [confirmForm, setConfirmForm] = useState({
-    title: '',
-    tenderNumber: '',
-    issuingAgency: '',
-    estimatedValue: 0,
-    submissionDeadline: '',
-    emd: 0,
-    tenderFee: 0,
-    status: 'Under Review'
-  });
+  const [applying, setApplying] = useState(false);
 
   useEffect(() => {
     fetchTenderDetails();
@@ -47,23 +35,385 @@ export default function TenderDetailPage() {
       const res = await API.get(`/tenders/${id}`);
       setTender(res.data);
       setDocuments(res.data.documents || []);
-
-      if (res.data.extractedInfo) {
-        const ei = res.data.extractedInfo;
-        setConfirmForm({
-          title: res.data.title || '',
-          tenderNumber: res.data.tenderNumber || '',
-          issuingAgency: ei.issuingAgency || res.data.issuingAgency || '',
-          estimatedValue: ei.estimatedValue || res.data.estimatedValue?.amount || 0,
-          submissionDeadline: ei.submissionDeadline ? ei.submissionDeadline.split('T')[0] : res.data.submissionDeadline?.split('T')[0] || '',
-          emd: ei.emd || res.data.emd?.amount || 0,
-          tenderFee: ei.tenderFee || res.data.tenderFee?.amount || 0,
-          status: res.data.status || 'Under Review'
-        });
-      }
     } catch (err) {
       setErrorMsg(err.message || 'Failed to fetch tender details');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleUploadDocument = async (e) => {
+    e.preventDefault();
+    try {
+      setErrorMsg('');
+      await API.post(`/tenders/${id}/documents`, uploadForm);
+      setSuccessMsg('Document uploaded successfully.');
+      setShowUploadModal(false);
+      fetchTenderDetails();
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to upload document');
+    }
+  };
+
+  const handleExtractPdf = async (docId) => {
+    try {
+      setExtracting(true);
+      setErrorMsg('');
+      await API.post(`/tenders/${id}/documents/${docId}/extract`);
+      setSuccessMsg('PDF text extraction completed successfully.');
+      fetchTenderDetails();
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to extract PDF data');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleApplyToTender = async () => {
+    if (!window.confirm('Create a new Bid Application for this tender?')) return;
+    try {
+      setApplying(true);
+      setErrorMsg('');
+      const res = await API.post('/bids', {
+        tender: tender._id,
+        title: `Proposal: ${tender.title}`,
+        financialQuotation: tender.estimatedValue?.amount || tender.estimatedValue || 100000,
+        status: 'Draft'
+      });
+      setSuccessMsg('Bid application created successfully!');
+      setTimeout(() => {
+        navigate(`/app/bids/${res.data.data._id}`);
+      }, 1500);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to create bid application');
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Are you sure you want to archive/delete this tender?')) return;
+    try {
+      await API.delete(`/tenders/${id}`);
+      navigate('/app/tenders/list');
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to delete tender');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600"></div>
+      </div>
+    );
+  }
+
+  if (!tender) {
+    return (
+      <div className="max-w-4xl mx-auto p-12 text-center space-y-4">
+        <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
+        <h2 className="text-xl font-bold text-slate-800">Tender not found</h2>
+        <p className="text-sm text-slate-500">The requested tender does not exist or has been removed.</p>
+        <Link to="/app/tenders/list" className="px-4 py-2 bg-brand-600 text-white rounded-xl text-sm font-semibold inline-block">
+          Back to Tenders
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      {/* Header & Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center space-x-3">
+          <Link to="/app/tenders/list" className="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors">
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-mono font-bold px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md">
+                {tender.tenderNumber}
+              </span>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                tender.status === 'Won' ? 'bg-emerald-100 text-emerald-800' :
+                tender.status === 'Published' ? 'bg-blue-100 text-blue-800' :
+                tender.status === 'Under Review' ? 'bg-amber-100 text-amber-800' :
+                tender.status === 'Applied' ? 'bg-indigo-100 text-indigo-800' :
+                'bg-slate-100 text-slate-700'
+              }`}>
+                {tender.status}
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 mt-1">{tender.title}</h1>
+          </div>
+        </div>
+
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={handleApplyToTender}
+            disabled={applying}
+            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-sm transition-colors disabled:opacity-50"
+          >
+            <Briefcase className="w-4 h-4" />
+            <span>{applying ? 'Creating Bid...' : 'Apply / Create Bid'}</span>
+          </button>
+          <Link
+            to={`/app/tenders/${tender._id}/edit`}
+            className="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold flex items-center space-x-2 transition-colors"
+          >
+            <Edit3 className="w-4 h-4" />
+            <span>Edit</span>
+          </Link>
+          <button
+            onClick={handleDelete}
+            className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-colors"
+            title="Delete Tender"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {successMsg && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl flex items-center space-x-3">
+          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+          <span className="text-sm font-medium">{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-center space-x-3">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <span className="text-sm font-medium">{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Grid Overview */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Main Details */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+            <div>
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Description & Scope</h3>
+              <p className="text-slate-700 text-sm whitespace-pre-line leading-relaxed">{tender.description}</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+              <div>
+                <span className="text-xs font-medium text-slate-400">Issuing Authority</span>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{tender.issuingAgency}</p>
+              </div>
+              <div>
+                <span className="text-xs font-medium text-slate-400">Category</span>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{tender.category || 'General'}</p>
+              </div>
+              <div>
+                <span className="text-xs font-medium text-slate-400">Location</span>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{tender.location || 'Remote / National'}</p>
+              </div>
+              <div>
+                <span className="text-xs font-medium text-slate-400">Estimated Value</span>
+                <p className="text-sm font-bold font-mono text-slate-900 mt-0.5">
+                  ${(tender.estimatedValue?.amount || tender.estimatedValue || 0).toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <span className="text-xs font-medium text-slate-400">EMD Amount</span>
+                <p className="text-sm font-bold font-mono text-slate-900 mt-0.5">
+                  ${(tender.emd?.amount || tender.emd || 0).toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <span className="text-xs font-medium text-slate-400">Tender Fee</span>
+                <p className="text-sm font-bold font-mono text-slate-900 mt-0.5">
+                  ${(tender.tenderFee?.amount || tender.tenderFee || 0).toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
+              <div>
+                <span className="font-semibold text-slate-600">Publication Date:</span> {new Date(tender.publicationDate || tender.createdAt).toLocaleDateString()}
+              </div>
+              <div>
+                <span className="font-semibold text-slate-600">Submission Deadline:</span> <span className="text-amber-600 font-bold">{new Date(tender.submissionDeadline).toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Requirements & Criteria */}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+            <h3 className="text-base font-bold text-slate-900">Eligibility & Technical Requirements</h3>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Eligibility Criteria</h4>
+                {tender.eligibilityCriteria && tender.eligibilityCriteria.length > 0 ? (
+                  <ul className="space-y-2">
+                    {tender.eligibilityCriteria.map((crit, idx) => (
+                      <li key={idx} className="flex items-start space-x-2 text-sm text-slate-700">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+                        <span>{crit}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No specific eligibility criteria listed.</p>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Required Documents</h4>
+                {tender.requiredDocuments && tender.requiredDocuments.length > 0 ? (
+                  <ul className="space-y-2">
+                    {tender.requiredDocuments.map((doc, idx) => (
+                      <li key={idx} className="flex items-start space-x-2 text-sm text-slate-700">
+                        <FileText className="w-4 h-4 text-brand-600 mt-0.5 flex-shrink-0" />
+                        <span>{doc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No specific required documents listed.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar: Documents & PDF Processing */}
+        <div className="space-y-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Tender Attachments</h3>
+              <button
+                onClick={() => setShowUploadModal(true)}
+                className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload PDF</span>
+              </button>
+            </div>
+
+            {documents.length === 0 ? (
+              <div className="p-8 text-center space-y-2 border-2 border-dashed border-slate-200 rounded-xl">
+                <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-xs font-medium text-slate-600">No documents attached</p>
+                <p className="text-[10px] text-slate-400">Upload RFP PDFs for AI text extraction.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {documents.map((doc) => (
+                  <div key={doc._id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2 truncate">
+                        <FileText className="w-4 h-4 text-brand-600 flex-shrink-0" />
+                        <span className="text-xs font-semibold text-slate-800 truncate">{doc.name}</span>
+                      </div>
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1 hover:bg-slate-200 rounded-md text-slate-600"
+                        title="Download Document"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[10px] text-slate-500">
+                      <span>{doc.documentType || 'RFP Doc'}</span>
+                      <button
+                        onClick={() => handleExtractPdf(doc._id)}
+                        disabled={extracting}
+                        className="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-md font-semibold flex items-center space-x-1 transition-colors disabled:opacity-50"
+                      >
+                        <Cpu className="w-3 h-3" />
+                        <span>{extracting ? 'Extracting...' : 'AI Extract PDF'}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* AI Extraction Info */}
+          {tender.extractedInfo && tender.extractedInfo.rawText && (
+            <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-4 shadow-sm">
+              <div className="flex items-center space-x-2 text-brand-400">
+                <Cpu className="w-5 h-5" />
+                <h3 className="font-bold text-sm">AI PDF Extraction Insights</h3>
+              </div>
+              <p className="text-xs text-slate-300 line-clamp-4 font-mono bg-slate-800 p-3 rounded-xl border border-slate-700">
+                {tender.extractedInfo.rawText}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Upload Modal */}
+      {showUploadModal && (
+        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Upload Tender Document</h3>
+            <form onSubmit={handleUploadDocument} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">Document Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={uploadForm.name}
+                  onChange={(e) => setUploadForm({ ...uploadForm, name: e.target.value })}
+                  placeholder="e.g. Technical_Specifications_RFP.pdf"
+                  className="w-full px-3 py-2 border rounded-xl text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">File URL *</label>
+                <input
+                  type="text"
+                  required
+                  value={uploadForm.fileUrl}
+                  onChange={(e) => setUploadForm({ ...uploadForm, fileUrl: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">Document Type</label>
+                <select
+                  value={uploadForm.documentType}
+                  onChange={(e) => setUploadForm({ ...uploadForm, documentType: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm bg-white"
+                >
+                  <option value="rfp_document">RFP Document</option>
+                  <option value="amendment">Amendment</option>
+                  <option value="technical_spec">Technical Specification</option>
+                  <option value="financial_schedule">Financial Schedule</option>
+                </select>
+              </div>
+              <div className="flex justify-end space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowUploadModal(false)}
+                  className="px-4 py-2 border rounded-xl text-sm text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-brand-600 text-white rounded-xl text-sm font-semibold hover:bg-brand-700"
+                >
+                  Upload & Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

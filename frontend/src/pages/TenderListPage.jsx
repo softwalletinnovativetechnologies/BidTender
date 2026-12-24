@@ -47,6 +47,13 @@ export default function TenderListPage() {
     try {
       await API.delete(`/tenders/${id}`);
       setSuccessMsg('Tender deleted successfully.');
+      fetchTenders();
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to delete tender');
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -122,6 +129,14 @@ export default function TenderListPage() {
           >
             <option value="">All Categories</option>
             <option value="General">General</option>
+            <option value="IT & Cloud">IT & Cloud</option>
+            <option value="Infrastructure">Infrastructure</option>
+            <option value="Consulting">Consulting</option>
+            <option value="Healthcare">Healthcare</option>
+          </select>
+        </div>
+      </div>
+
       {/* Tender Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {loading ? (
@@ -234,18 +249,3 @@ export default function TenderListPage() {
     </div>
   );
 }
-
-            <option value="IT & Cloud">IT & Cloud</option>
-            <option value="Infrastructure">Infrastructure</option>
-            <option value="Consulting">Consulting</option>
-            <option value="Healthcare">Healthcare</option>
-          </select>
-        </div>
-      </div>
-
-      fetchTenders();
-      setTimeout(() => setSuccessMsg(''), 4000);
-    } catch (err) {
-      setErrorMsg(err.message || 'Failed to delete tender');
-    }
-  };

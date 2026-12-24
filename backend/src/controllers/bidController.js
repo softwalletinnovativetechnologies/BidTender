@@ -31,14 +31,63 @@ exports.createBid = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Tender not found in organization' });
     }
 
+    // Check if a draft bid already exists for this tender and organization to support upsert/update
+    let bidObj = await BidApplication.findOne({
+      tender,
+      organization: req.organization._id,
+      status: 'draft',
+      isDeleted: false
+    });
+
     const bidAmountVal = financialQuotation?.amount || financialQuotation || 0;
-    const bidObj = await BidApplication.create({
+    const bidAmountObj = { amount: typeof bidAmountVal === 'object' ? bidAmountVal.amount : bidAmountVal, currency: financialQuotation?.currency || 'USD' };
+
+    if (bidObj) {
+      bidObj.title = title || bidObj.title;
+      bidObj.financialQuotation = bidAmountObj;
+      bidObj.bidAmount = bidAmountObj;
+      if (estimatedCost !== undefined) bidObj.estimatedCost = estimatedCost;
+      if (emdAmount !== undefined) bidObj.emdAmount = emdAmount;
+      if (securityDeposit !== undefined) bidObj.securityDeposit = securityDeposit;
+      if (performanceGuarantee !== undefined) bidObj.performanceGuarantee = performanceGuarantee;
+      if (processingFees !== undefined) bidObj.processingFees = processingFees;
+      if (otherExpenses !== undefined) bidObj.otherExpenses = otherExpenses;
+      if (paymentStatus !== undefined) bidObj.paymentStatus = paymentStatus;
+      if (assignedTeam !== undefined) bidObj.assignedTeam = assignedTeam;
+      if (notes !== undefined) bidObj.notes = notes;
+      if (internalRemarks !== undefined) bidObj.internalRemarks = internalRemarks;
+
+      bidObj.activityHistory.push({
+        action: 'UPDATED',
+        performedBy: req.user._id,
+        details: 'Draft bid application updated'
+      });
+
+      await bidObj.save();
+
+      await logAudit({
+        organizationId: req.organization._id,
+        userId: req.user._id,
+        action: 'UPDATE',
+        module: 'bid',
+        targetId: bidObj._id,
+        details: `Updated draft bid application for tender ${tender}`
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Bid application draft updated successfully',
+        data: bidObj
+      });
+    }
+
+    bidObj = await BidApplication.create({
       organization: req.organization._id,
       tender,
       title: title || tenderDoc.title,
       status: status || 'draft',
-      bidAmount: { amount: typeof bidAmountVal === 'object' ? bidAmountVal.amount : bidAmountVal, currency: financialQuotation?.currency || 'USD' },
-      financialQuotation: { amount: typeof bidAmountVal === 'object' ? bidAmountVal.amount : bidAmountVal, currency: financialQuotation?.currency || 'USD' },
+      bidAmount: bidAmountObj,
+      financialQuotation: bidAmountObj,
       estimatedCost: estimatedCost || 0,
       emdAmount: emdAmount || 0,
       securityDeposit: securityDeposit || 0,
@@ -75,6 +124,7 @@ exports.createBid = async (req, res, next) => {
     next(error);
   }
 };
+
 
 
 // @desc    List bid applications
@@ -130,7 +180,7 @@ exports.getBidById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Bid application not found' });
     }
 
-    const quotedAmount = bid.financialQuotation?.amount || bid.bidAmount?.amount || 0;
+    const quotedAmount = bid.financialSummary?.quotedAmount || bid.financialQuotation?.amount || bid.bidAmount?.amount || (typeof bid.financialQuotation === 'number' ? bid.financialQuotation : 0) || (typeof bid.bidAmount === 'number' ? bid.bidAmount : 0);
     const estimatedCost = bid.estimatedCost || 0;
     const totalExpenses = estimatedCost + (bid.emdAmount || 0) + (bid.securityDeposit || 0) + (bid.performanceGuarantee || 0) + (bid.processingFees || 0) + (bid.otherExpenses || 0);
     const expectedProfit = quotedAmount - totalExpenses;
@@ -230,6 +280,138 @@ exports.updateBid = async (req, res, next) => {
       message: 'Bid updated successfully',
       data: bid
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+exports.getBidDashboard = async (req, res, next) => {
+  try {
+    const orgId = req.organization._id;
+    const total = await BidApplication.countDocuments({ organization: orgId, isDeleted: false });
+    const draft = await BidApplication.countDocuments({ organization: orgId, isDeleted: false, status: 'draft' });
+    const submitted = await BidApplication.countDocuments({ organization: orgId, isDeleted: false, status: 'submitted' });
+    const underReview = await BidApplication.countDocuments({ organization: orgId, isDeleted: false, status: { $in: ['review', 'under_review'] } });
+    const approved = await BidApplication.countDocuments({ organization: orgId, isDeleted: false, status: 'approved' });
+    const rejected = await BidApplication.countDocuments({ organization: orgId, isDeleted: false, status: { $in: ['rejected', 'lost'] } });
+
+    res.status(200).json({
+      success: true,
+      message: 'Bid dashboard statistics retrieved successfully',
+      data: {
+        summary: { total, draft, submitted, underReview, approved, rejected }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.deleteBid = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    bid.isDeleted = true;
+    await bid.save();
+    res.status(200).json({ success: true, message: 'Bid deleted successfully', data: {} });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.submitBid = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    bid.status = 'submitted';
+    bid.submissionDate = new Date();
+    bid.activityHistory.push({ action: 'SUBMITTED', performedBy: req.user._id, details: 'Bid submitted' });
+    await bid.save();
+    res.status(200).json({ success: true, message: 'Bid submitted successfully', data: bid });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.withdrawBid = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    bid.status = 'withdrawn';
+    bid.activityHistory.push({ action: 'WITHDRAWN', performedBy: req.user._id, details: 'Bid withdrawn' });
+    await bid.save();
+    res.status(200).json({ success: true, message: 'Bid withdrawn successfully', data: bid });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateBidStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    bid.status = status;
+    bid.activityHistory.push({ action: 'STATUS_UPDATED', performedBy: req.user._id, details: `Status updated to ${status}` });
+    await bid.save();
+    res.status(200).json({ success: true, message: 'Bid status updated successfully', data: bid });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.uploadBidDocument = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    const { name, fileUrl, fileType, documentType } = req.body;
+    bid.documents.push({
+      name,
+      fileUrl,
+      fileType: fileType || 'application/pdf',
+      documentType: documentType || 'supporting',
+      uploadedBy: req.user._id
+    });
+    await bid.save();
+    res.status(201).json({ success: true, message: 'Document attached successfully', data: bid });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.deleteBidDocument = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    bid.documents = bid.documents.filter(doc => doc._id.toString() !== req.params.docId);
+    await bid.save();
+    res.status(200).json({ success: true, message: 'Document deleted successfully', data: bid });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getBidHistory = async (req, res, next) => {
+  try {
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false })
+      .populate('activityHistory.performedBy', 'name email');
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid application not found' });
+    }
+    res.status(200).json({ success: true, message: 'Bid history retrieved successfully', data: bid.activityHistory });
   } catch (error) {
     next(error);
   }

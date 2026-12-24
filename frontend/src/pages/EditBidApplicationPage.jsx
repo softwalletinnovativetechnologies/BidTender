@@ -20,7 +20,7 @@ export default function EditBidApplicationPage() {
   useEffect(() => {
     API.get(`/bids/${id}`)
       .then(res => {
-        const b = res.data.data;
+        const b = res.data;
         setFormData({
           title: b.title || '',
           referenceNumber: b.referenceNumber || '',

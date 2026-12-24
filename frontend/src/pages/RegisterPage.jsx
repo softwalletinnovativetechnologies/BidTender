@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import API from '../services/api';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -7,13 +8,34 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [orgName, setOrgName] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Placeholder registration flow for foundation demo
-    localStorage.setItem('bidtender_token', 'demo_jwt_token_12345');
-    localStorage.setItem('bidtender_org_id', 'demo_org_id_12345');
-    navigate('/app/dashboard');
+    try {
+      setError('');
+      setLoading(true);
+      const res = await API.post('/auth/register', {
+        name,
+        email,
+        password,
+        organizationName: orgName
+      });
+      if (res.success && res.data) {
+        localStorage.setItem('bidtender_token', res.data.token);
+        if (res.data.organization) {
+          localStorage.setItem('bidtender_org_id', res.data.organization.id);
+        }
+        navigate('/app/dashboard');
+      } else {
+        setError(res.message || 'Registration failed');
+      }
+    } catch (err) {
+      setError(err.message || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -21,6 +43,11 @@ export default function RegisterPage() {
       <div>
         <h3 className="text-xl font-bold text-slate-900 text-center mb-4">Create Enterprise Account</h3>
       </div>
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+          {error}
+        </div>
+      )}
       <div>
         <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
         <input
@@ -72,9 +99,10 @@ export default function RegisterPage() {
       <div className="pt-2">
         <button
           type="submit"
-          className="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm"
+          disabled={loading}
+          className="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm disabled:opacity-50"
         >
-          Create Account & Tenant
+          {loading ? 'Creating Account...' : 'Create Account & Tenant'}
         </button>
       </div>
 

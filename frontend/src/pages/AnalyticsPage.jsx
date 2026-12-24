@@ -17,7 +17,7 @@ export default function AnalyticsPage() {
       if (filters.status) params.append('status', filters.status);
       if (filters.category) params.append('category', filters.category);
 
-      const res = await api.get(`/api/v1/analytics/summary?${params.toString()}`);
+      const res = await api.get(`/analytics/summary?${params.toString()}`);
       if (res.data.success) {
         setSummary(res.data.data);
       }
@@ -43,7 +43,7 @@ export default function AnalyticsPage() {
 
   const handleExportCsv = async () => {
     try {
-      const response = await api.get('/api/v1/analytics/export-csv', { responseType: 'blob' });
+      const response = await api.get('/analytics/export-csv', { responseType: 'blob' });
       const blob = new Blob([response.data], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');

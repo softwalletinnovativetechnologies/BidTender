@@ -8,9 +8,9 @@ export default function MySubmittedBidsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    API.get('/bids?status=Submitted')
-      .then(res => setBids(res.data.data || []))
-      .catch(() => console.error('Failed to load submitted bids'))
+    API.get('/bids?status=submitted')
+      .then(res => setBids(Array.isArray(res) ? res : (res.data || [])))
+      .catch(err => console.error('Failed to load submitted bids', err))
       .finally(() => setLoading(false));
   }, []);
 

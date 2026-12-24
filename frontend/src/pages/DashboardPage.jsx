@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Briefcase, CheckSquare, BarChart3, TrendingUp, Users } from 'lucide-react';
+import { 
+  FileText, Briefcase, CheckSquare, Users, TrendingUp, Award, 
+  ArrowUpRight, Clock, CheckCircle2, AlertCircle, Sparkles 
+} from 'lucide-react';
 import api from '../services/api';
 
 export default function DashboardPage() {
@@ -11,12 +14,12 @@ export default function DashboardPage() {
     const fetchSummary = async () => {
       try {
         setLoading(true);
-        const res = await api.get('/api/v1/analytics/summary');
-        if (res.data.success) {
-          setSummary(res.data.data);
+        const res = await api.get('/analytics/summary');
+        if (res.success) {
+          setSummary(res.data);
         }
       } catch (err) {
-        setError(err.response?.data?.message || 'Failed to load dashboard analytics');
+        setError(err.message || 'Failed to load dashboard analytics');
       } finally {
         setLoading(false);
       }
@@ -28,6 +31,9 @@ export default function DashboardPage() {
   const bidsTotal = summary?.bids?.total || 0;
   const tasksTotal = summary?.tasks?.total || 0;
   const teamMembers = summary?.teamMembers || 0;
+
+  const tenderStatuses = summary?.tenders?.byStatus || [];
+  const bidStatuses = summary?.bids?.byStatus || [];
 
   return (
     <div className="space-y-6">

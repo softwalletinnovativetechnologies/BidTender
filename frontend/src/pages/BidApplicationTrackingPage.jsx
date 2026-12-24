@@ -9,8 +9,8 @@ export default function BidApplicationTrackingPage() {
 
   useEffect(() => {
     API.get('/bids?limit=50')
-      .then(res => setBids(res.data.data || []))
-      .catch(() => console.error('Failed to load tracking bids'))
+      .then(res => setBids(Array.isArray(res) ? res : (res.data || [])))
+      .catch(err => console.error('Failed to load tracking bids', err))
       .finally(() => setLoading(false));
   }, []);
 

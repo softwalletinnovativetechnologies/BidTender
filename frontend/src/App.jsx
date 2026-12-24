@@ -9,6 +9,20 @@ import DashboardPage from './pages/DashboardPage';
 import CompanyProfilePage from './pages/CompanyProfilePage';
 import QualificationsPage from './pages/QualificationsPage';
 import DocumentRepositoryPage from './pages/DocumentRepositoryPage';
+import TenderDashboardPage from './pages/TenderDashboardPage';
+import TenderListPage from './pages/TenderListPage';
+import TenderDetailPage from './pages/TenderDetailPage';
+import TenderFormPage from './pages/TenderFormPage';
+import BidApplicationsPage from './pages/BidApplicationsPage';
+import CreateBidApplicationPage from './pages/CreateBidApplicationPage';
+import BidApplicationDetailsPage from './pages/BidApplicationDetailsPage';
+import EditBidApplicationPage from './pages/EditBidApplicationPage';
+import MySubmittedBidsPage from './pages/MySubmittedBidsPage';
+import BidApplicationTrackingPage from './pages/BidApplicationTrackingPage';
+import TasksAndApprovalsPage from './pages/TasksAndApprovalsPage';
+import AnalyticsPage from './pages/AnalyticsPage';
+import OrganizationSettingsPage from './pages/OrganizationSettingsPage';
+import SuperAdminPage from './pages/SuperAdminPage';
 
 export default function App() {
   return (
@@ -28,15 +42,26 @@ export default function App() {
           <Route path="company/profile" element={<CompanyProfilePage />} />
           <Route path="company/qualifications" element={<QualificationsPage />} />
           <Route path="company/documents" element={<DocumentRepositoryPage />} />
-          <Route path="tenders" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Tender Discovery & Listing</h2><p className="text-sm text-slate-500 mt-1">Prompt 7 module shell.</p></div>} />
-          <Route path="bids" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Bid Application Pipeline</h2><p className="text-sm text-slate-500 mt-1">Prompt 8 module shell.</p></div>} />
-          <Route path="tasks" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Tasks & Executive Approvals</h2><p className="text-sm text-slate-500 mt-1">Prompt 9 module shell.</p></div>} />
-          <Route path="analytics" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Analytics Dashboard</h2><p className="text-sm text-slate-500 mt-1">Prompt 10 module shell.</p></div>} />
-          <Route path="settings/organization" element={<div className="p-6 bg-white rounded-xl shadow-sm border border-slate-200"><h2 className="text-xl font-bold">Organization Settings</h2><p className="text-sm text-slate-500 mt-1">Tenant management shell.</p></div>} />
+          <Route path="tenders" element={<TenderDashboardPage />} />
+          <Route path="tenders/dashboard" element={<TenderDashboardPage />} />
+          <Route path="tenders/list" element={<TenderListPage />} />
+          <Route path="tenders/new" element={<TenderFormPage />} />
+          <Route path="tenders/:id" element={<TenderDetailPage />} />
+          <Route path="tenders/:id/edit" element={<TenderFormPage />} />
+          <Route path="bids" element={<BidApplicationsPage />} />
+          <Route path="bids/create" element={<CreateBidApplicationPage />} />
+          <Route path="bids/new" element={<CreateBidApplicationPage />} />
+          <Route path="bids/submitted" element={<MySubmittedBidsPage />} />
+          <Route path="bids/tracking" element={<BidApplicationTrackingPage />} />
+          <Route path="bids/:id" element={<BidApplicationDetailsPage />} />
+          <Route path="bids/:id/edit" element={<EditBidApplicationPage />} />
+          <Route path="tasks" element={<TasksAndApprovalsPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="settings/organization" element={<OrganizationSettingsPage />} />
         </Route>
 
         {/* Super Admin Route */}
-        <Route path="/admin/organizations" element={<div className="p-12"><h1 className="text-2xl font-bold">Platform Super Admin Tenant Panel</h1><p className="text-slate-500">Restricted system management shell.</p></div>} />
+        <Route path="/admin/organizations" element={<SuperAdminPage />} />
 
         {/* Catch-all redirect */}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -44,3 +69,6 @@ export default function App() {
     </BrowserRouter>
   );
 }
+
+
+

@@ -39,6 +39,11 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
       });
 
     otherToken = regRes2.body.data.token;
+    if (regRes2.body && regRes2.body.data && regRes2.body.data.token) {
+      otherToken = regRes2.body.data.token;
+    } else {
+      console.error('regRes2 failed:', regRes2.body);
+    }
   }, 35000);
 
   afterAll(async () => {

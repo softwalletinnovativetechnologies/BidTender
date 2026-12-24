@@ -27,7 +27,9 @@ const companyProfileSchema = new mongoose.Schema({
     trim: true
   },
   foundedYear: {
-    type: Number
+    type: Number,
+    min: [1800, 'Founded year must be valid'],
+    max: [new Date().getFullYear(), 'Founded year cannot be in the future']
   },
   employeeCount: {
     type: String,
@@ -47,7 +49,12 @@ const companyProfileSchema = new mongoose.Schema({
   },
   contactEmail: {
     type: String,
-    required: true
+    required: [true, 'Please add contact email'],
+    trim: true,
+    match: [
+      /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,})+$/,
+      'Please add a valid contact email'
+    ]
   },
   contactPhone: {
     type: String,

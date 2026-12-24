@@ -31,11 +31,34 @@ exports.updateOrganization = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Organization context not found' });
     }
 
-    const { name, website, industry, settings } = req.body;
+    const {
+      name,
+      logo,
+      registrationNumber,
+      gstNumber,
+      email,
+      phone,
+      website,
+      industry,
+      address,
+      settings
+    } = req.body;
+
+    const updateFields = {};
+    if (name !== undefined) updateFields.name = name;
+    if (logo !== undefined) updateFields.logo = logo;
+    if (registrationNumber !== undefined) updateFields.registrationNumber = registrationNumber;
+    if (gstNumber !== undefined) updateFields.gstNumber = gstNumber;
+    if (email !== undefined) updateFields.email = email;
+    if (phone !== undefined) updateFields.phone = phone;
+    if (website !== undefined) updateFields.website = website;
+    if (industry !== undefined) updateFields.industry = industry;
+    if (address !== undefined) updateFields.address = address;
+    if (settings !== undefined) updateFields.settings = settings;
 
     const updatedOrg = await Organization.findByIdAndUpdate(
       req.organization._id,
-      { name, website, industry, settings },
+      updateFields,
       { new: true, runValidators: true }
     );
 
@@ -45,7 +68,7 @@ exports.updateOrganization = async (req, res, next) => {
       action: 'UPDATE',
       module: 'organization',
       targetId: req.organization._id,
-      details: 'Organization details updated'
+      details: 'Organization details and settings updated'
     });
 
     res.status(200).json({
@@ -68,7 +91,7 @@ exports.listMembers = async (req, res, next) => {
     }
 
     const members = await OrganizationMember.find({ organization: req.organization._id })
-      .populate('user', 'name email avatar isActive lastLogin');
+      .populate('user', 'name email avatar isActive lastLogin role');
 
     res.status(200).json({
       success: true,
@@ -128,10 +151,12 @@ exports.inviteMember = async (req, res, next) => {
       details: `Invited member ${email} with role ${role || 'member'}`
     });
 
+    const populatedMember = await OrganizationMember.findById(member._id).populate('user', 'name email avatar isActive lastLogin role');
+
     res.status(201).json({
       success: true,
       message: 'Member invited successfully',
-      data: member
+      data: populatedMember
     });
   } catch (error) {
     next(error);

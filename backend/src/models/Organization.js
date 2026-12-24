@@ -18,6 +18,22 @@ const organizationSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  registrationNumber: {
+    type: String,
+    default: ''
+  },
+  gstNumber: {
+    type: String,
+    default: ''
+  },
+  email: {
+    type: String,
+    default: ''
+  },
+  phone: {
+    type: String,
+    default: ''
+  },
   website: {
     type: String,
     default: ''
@@ -25,6 +41,13 @@ const organizationSchema = new mongoose.Schema({
   industry: {
     type: String,
     default: ''
+  },
+  address: {
+    street: { type: String, default: '' },
+    city: { type: String, default: '' },
+    state: { type: String, default: '' },
+    country: { type: String, default: '' },
+    pinCode: { type: String, default: '' }
   },
   subscriptionPlan: {
     type: String,
@@ -44,7 +67,15 @@ const organizationSchema = new mongoose.Schema({
   settings: {
     allowMemberInvites: { type: Boolean, default: true },
     defaultCurrency: { type: String, default: 'USD' },
-    aiAssistantEnabled: { type: Boolean, default: true }
+    timeZone: { type: String, default: 'UTC' },
+    dateFormat: { type: String, default: 'YYYY-MM-DD' },
+    aiAssistantEnabled: { type: Boolean, default: true },
+    notifications: {
+      emailAlerts: { type: Boolean, default: true },
+      bidUpdates: { type: Boolean, default: true },
+      tenderReminders: { type: Boolean, default: true },
+      systemAnnouncements: { type: Boolean, default: true }
+    }
   },
   isDeleted: {
     type: Boolean,

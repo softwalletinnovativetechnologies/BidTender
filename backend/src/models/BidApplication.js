@@ -17,6 +17,11 @@ const bidApplicationSchema = new mongoose.Schema({
     required: [true, 'Please add bid title'],
     trim: true
   },
+  referenceNumber: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   status: {
     type: String,
     enum: ['draft', 'in_progress', 'review', 'approved', 'submitted', 'won', 'lost', 'rejected', 'withdrawn'],
@@ -30,6 +35,27 @@ const bidApplicationSchema = new mongoose.Schema({
     amount: { type: Number, default: 0 },
     currency: { type: String, default: 'USD' }
   },
+  technicalProposal: {
+    type: String,
+    default: ''
+  },
+  financialProposal: {
+    type: String,
+    default: ''
+  },
+  remarks: {
+    type: String,
+    default: ''
+  },
+  documents: [{
+    name: { type: String, required: true },
+    fileUrl: { type: String, required: true },
+    fileType: { type: String, default: 'application/pdf' },
+    fileSize: { type: Number, default: 0 },
+    documentType: { type: String, default: 'supporting' }, // technical, financial, supporting, compliance
+    uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    uploadedAt: { type: Date, default: Date.now }
+  }],
   estimatedCost: { type: Number, default: 0 },
   emdAmount: { type: Number, default: 0 },
   securityDeposit: { type: Number, default: 0 },
@@ -69,8 +95,11 @@ const bidApplicationSchema = new mongoose.Schema({
   },
   activityHistory: [{
     action: { type: String, required: true },
+    previousStatus: { type: String },
+    newStatus: { type: String },
     performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     details: { type: String, default: '' },
+    remarks: { type: String, default: '' },
     timestamp: { type: Date, default: Date.now }
   }],
   isDeleted: {
@@ -85,4 +114,5 @@ bidApplicationSchema.index({ organization: 1, status: 1 });
 bidApplicationSchema.index({ tender: 1 });
 
 module.exports = mongoose.model('BidApplication', bidApplicationSchema);
+
 

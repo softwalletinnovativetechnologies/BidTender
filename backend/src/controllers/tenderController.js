@@ -423,6 +423,201 @@ exports.extractPdfData = async (req, res, next) => {
   }
 };
 
+// @desc    Get tender document requirements and readiness comparison
+// @route   GET /api/v1/tenders/:id/document-requirements
+// @access  Private
+exports.getTenderDocumentRequirements = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    let requirements = await TenderDocumentRequirement.find({
+      tender: tender._id,
+      organization: req.organization._id
+    });
+
+    if (requirements.length === 0) {
+      const defaultDocs = [
+        { name: 'Company Registration Certificate', category: 'legal', mandatory: true },
+        { name: 'GST Certificate', category: 'compliance', mandatory: true },
+        { name: 'PAN Card', category: 'legal', mandatory: true },
+        { name: 'Audited Financial Statements', category: 'financial', mandatory: true },
+        { name: 'Turnover Certificate', category: 'financial', mandatory: true },
+        { name: 'Work Completion Certificates', category: 'technical', mandatory: false }
+      ];
+      const seeded = defaultDocs.map(d => ({
+        organization: req.organization._id,
+        tender: tender._id,
+        documentName: d.name,
+        category: d.category,
+        isMandatory: d.mandatory,
+        createdBy: req.user._id
+      }));
+      requirements = await TenderDocumentRequirement.insertMany(seeded);
+    }
+
+    const orgDocs = await Document.find({
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    const now = new Date();
+    const thirtyDays = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    let availableCount = 0;
+    let missingCount = 0;
+    let expiredCount = 0;
+    let expiringSoonCount = 0;
+    let pendingVerificationCount = 0;
+    let mandatoryCompleted = 0;
+    let totalMandatory = 0;
+
+    const matchedRequirements = requirements.map(reqDoc => {
+      if (reqDoc.isMandatory) totalMandatory++;
+
+      const foundDoc = orgDocs.find(od => 
+        od.name.toLowerCase().includes(reqDoc.documentName.toLowerCase()) ||
+        reqDoc.documentName.toLowerCase().includes(od.name.toLowerCase()) ||
+        od.category.toLowerCase() === reqDoc.documentName.toLowerCase()
+      );
+
+      if (!foundDoc) {
+        missingCount++;
+        return { ...reqDoc.toObject(), status: 'missing', matchedDocument: null };
+      }
+
+      let isExpired = false;
+      let isExpiringSoon = false;
+      if (foundDoc.expiryDate) {
+        const exp = new Date(foundDoc.expiryDate);
+        if (exp < now) isExpired = true;
+        else if (exp <= thirtyDays) isExpiringSoon = true;
+      }
+
+      if (isExpired) {
+        expiredCount++;
+        return { ...reqDoc.toObject(), status: 'expired', matchedDocument: foundDoc };
+      }
+
+      if (isExpiringSoon) expiringSoonCount++;
+      if (foundDoc.verificationStatus === 'pending') pendingVerificationCount++;
+
+      availableCount++;
+      if (reqDoc.isMandatory) mandatoryCompleted++;
+
+      return {
+        ...reqDoc.toObject(),
+        status: isExpiringSoon ? 'expiring_soon' : 'available',
+        matchedDocument: foundDoc
+      };
+    });
+
+    const totalReqs = requirements.length;
+    const readinessPercentage = totalReqs > 0 ? Math.round((availableCount / totalReqs) * 100) : 100;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        requirements: matchedRequirements,
+        summary: {
+          total: totalReqs,
+          available: availableCount,
+          missing: missingCount,
+          expired: expiredCount,
+          expiringSoon: expiringSoonCount,
+          pendingVerification: pendingVerificationCount,
+          mandatoryCompleted,
+          totalMandatory,
+          readinessPercentage
+        }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Add document requirement to tender
+// @route   POST /api/v1/tenders/:id/document-requirements
+// @access  Private
+exports.addTenderDocumentRequirement = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const { documentName, category, isMandatory, instructions, validityRequirementDays } = req.body;
+
+    const requirement = await TenderDocumentRequirement.create({
+      organization: req.organization._id,
+      tender: tender._id,
+      documentName,
+      category: category || 'compliance',
+      isMandatory: isMandatory !== undefined ? isMandatory : true,
+      instructions: instructions || '',
+      validityRequirementDays: validityRequirementDays || 0,
+      createdBy: req.user._id
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Document requirement added successfully',
+      data: requirement
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Delete document requirement from tender
+// @route   DELETE /api/v1/tenders/:id/document-requirements/:reqId
+// @access  Private
+exports.deleteTenderDocumentRequirement = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const requirement = await TenderDocumentRequirement.findOne({
+      _id: req.params.reqId,
+      tender: tender._id,
+      organization: req.organization._id
+    });
+
+    if (!requirement) {
+      return res.status(404).json({ success: false, message: 'Document requirement not found' });
+    }
+
+    await requirement.deleteOne();
+
+    res.status(200).json({
+      success: true,
+      message: 'Document requirement deleted successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Review and confirm extracted tender information
 // @route   PUT /api/v1/tenders/:id/confirm-extraction
 // @access  Private

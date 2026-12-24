@@ -10,7 +10,10 @@ const {
   uploadTenderDocument,
   listTenderDocuments,
   extractPdfData,
-  confirmExtractedInfo
+  confirmExtractedInfo,
+  getTenderDocumentRequirements,
+  addTenderDocumentRequirement,
+  deleteTenderDocumentRequirement
 } = require('../controllers/tenderController');
 const { protect, requireOrganization } = require('../middleware/auth');
 
@@ -27,6 +30,10 @@ router.delete('/:id', deleteTender);
 router.post('/:id/documents', uploadTenderDocument);
 router.get('/:id/documents', listTenderDocuments);
 router.post('/:id/documents/:docId/extract', extractPdfData);
+router.get('/:id/document-requirements', getTenderDocumentRequirements);
+router.post('/:id/document-requirements', addTenderDocumentRequirement);
+router.delete('/:id/document-requirements/:reqId', deleteTenderDocumentRequirement);
+
 router.put('/:id/confirm-extraction', confirmExtractedInfo);
 
 module.exports = router;

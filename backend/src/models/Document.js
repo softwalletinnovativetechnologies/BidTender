@@ -17,6 +17,11 @@ const documentSchema = new mongoose.Schema({
     required: [true, 'Please add document name'],
     trim: true
   },
+  documentNumber: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   description: {
     type: String,
     trim: true
@@ -37,8 +42,15 @@ const documentSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['company_profile', 'legal', 'financial', 'technical', 'proposal', 'compliance', 'other'],
     default: 'other'
+  },
+  customCategory: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  issueDate: {
+    type: Date
   },
   version: {
     type: Number,
@@ -46,6 +58,11 @@ const documentSchema = new mongoose.Schema({
   },
   expiryDate: {
     type: Date
+  },
+  verificationStatus: {
+    type: String,
+    enum: ['pending', 'verified', 'rejected'],
+    default: 'verified'
   },
   tags: [{
     type: String

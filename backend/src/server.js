@@ -36,9 +36,16 @@ if (process.env.NODE_ENV === 'development') {
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100 // limit each IP to 100 requests per windowMs
+  max: 1000 // limit each IP to 1000 requests per windowMs for general API
 });
 app.use('/api/', limiter);
+
+// Specific higher limit or skip for analytics endpoints if needed, or increased general max
+const analyticsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 2000
+});
+app.use('/api/v1/analytics', analyticsLimiter);
 
 // Mount routers
 app.use('/api/v1/auth', authRoutes);

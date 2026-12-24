@@ -442,7 +442,10 @@ exports.listDocuments = async (req, res, next) => {
 // @access   Private
 exports.uploadDocument = async (req, res, next) => {
   try {
-    const { name, description, fileUrl, fileType, fileSize, category, expiryDate, tags, previousDocumentId } = req.body;
+    const { 
+      name, description, fileUrl, fileType, fileSize, category, customCategory, 
+      documentNumber, issueDate, expiryDate, verificationStatus, tags, previousDocumentId 
+    } = req.body;
 
     const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png'];
     if (fileType && !allowedTypes.includes(fileType)) {
@@ -471,8 +474,12 @@ exports.uploadDocument = async (req, res, next) => {
       fileType: fileType || 'application/pdf',
       fileSize: fileSize || 102400,
       category: category || 'other',
+      customCategory: customCategory || '',
+      documentNumber: documentNumber || '',
+      issueDate: issueDate ? new Date(issueDate) : undefined,
       version,
       expiryDate: expiryDate ? new Date(expiryDate) : undefined,
+      verificationStatus: verificationStatus || 'verified',
       tags: tags || []
     });
 

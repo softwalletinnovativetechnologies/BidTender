@@ -27,7 +27,12 @@ API.interceptors.request.use(
 
 // Response interceptor: handle 401 unauthorized & error formatting
 API.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    if (response.config && response.config.responseType === 'blob') {
+      return response.data;
+    }
+    return response.data;
+  },
   (error) => {
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('bidtender_token');

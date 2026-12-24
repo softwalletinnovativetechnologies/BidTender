@@ -322,12 +322,55 @@ exports.deleteBid = async (req, res, next) => {
   }
 };
 
+const TenderDocumentRequirement = require('../models/TenderDocumentRequirement');
+const Document = require('../models/Document');
+
+
 exports.submitBid = async (req, res, next) => {
   try {
-    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false });
+    const bid = await BidApplication.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false }).populate('tender');
     if (!bid) {
       return res.status(404).json({ success: false, message: 'Bid application not found' });
     }
+
+    if (bid.tender) {
+      const requirements = await TenderDocumentRequirement.find({
+        tender: bid.tender._id,
+        organization: req.organization._id,
+        isMandatory: true
+      });
+
+      const orgDocs = await Document.find({
+        organization: req.organization._id,
+        isDeleted: false
+      });
+
+      const now = new Date();
+      const missingMandatory = [];
+
+      for (const reqDoc of requirements) {
+        const found = orgDocs.find(od => 
+          od.name.toLowerCase().includes(reqDoc.documentName.toLowerCase()) ||
+          reqDoc.documentName.toLowerCase().includes(od.name.toLowerCase()) ||
+          od.category.toLowerCase() === reqDoc.documentName.toLowerCase()
+        );
+
+        if (!found) {
+          missingMandatory.push(reqDoc.documentName);
+        } else if (found.expiryDate && new Date(found.expiryDate) < now) {
+          missingMandatory.push(`${reqDoc.documentName} (Expired)`);
+        }
+      }
+
+      if (missingMandatory.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot submit application. Missing or expired mandatory tender documents: ${missingMandatory.join(', ')}`,
+          missingDocuments: missingMandatory
+        });
+      }
+    }
+
     bid.status = 'submitted';
     bid.submissionDate = new Date();
     bid.activityHistory.push({ action: 'SUBMITTED', performedBy: req.user._id, details: 'Bid submitted' });

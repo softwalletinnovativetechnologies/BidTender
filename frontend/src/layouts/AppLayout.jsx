@@ -21,11 +21,11 @@ export default function AppLayout() {
   };
 
   const navItems = [
-    { path: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#06B6D4]' },
-    { path: '/app/company/profile', label: 'Company Profile', icon: Building2, color: 'text-cyan-400' },
+    { path: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#14B8A6]' },
+    { path: '/app/company/profile', label: 'Company Profile', icon: Building2, color: 'text-teal-400' },
     { path: '/app/company/qualifications', label: 'Qualifications', icon: Award, color: 'text-amber-400' },
     { path: '/app/company/documents', label: 'Document Repository', icon: FolderArchive, color: 'text-indigo-400' },
-    { path: '/app/tenders', label: 'Tenders & Discovery', icon: FileText, color: 'text-blue-400' },
+    { path: '/app/tenders', label: 'Tenders & Discovery', icon: FileText, color: 'text-teal-300' },
     { path: '/app/bids', label: 'Bid Workspace', icon: Briefcase, color: 'text-emerald-400' },
     { path: '/app/tasks', label: 'Tasks & Approvals', icon: CheckSquare, color: 'text-amber-400' },
     { path: '/app/analytics', label: 'Analytics', icon: BarChart3, color: 'text-purple-400' },
@@ -41,26 +41,26 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-[#0F172A] overflow-hidden selection:bg-[#2563EB] selection:text-white">
+    <div className="flex h-screen bg-[#0B1215] text-[#F1F5F9] overflow-hidden selection:bg-[#14B8A6] selection:text-white">
       <aside 
-        className={`hidden md:flex flex-col bg-[#172554] text-slate-300 border-r border-[#1E293B] transition-all duration-300 ease-in-out z-30 ${
+        className={`hidden md:flex flex-col bg-[#0D171B] text-slate-300 border-r border-[#26383D] transition-all duration-300 ease-in-out z-30 ${
           sidebarCollapsed ? 'w-20' : 'w-64'
         }`}
       >
-        <div className="h-16 px-4 border-b border-[#1E293B] flex items-center justify-between">
+        <div className="h-16 px-4 border-b border-[#26383D] flex items-center justify-between">
           {!sidebarCollapsed ? (
             <div className="flex items-center space-x-3 overflow-hidden">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#06B6D4] text-white flex items-center justify-center font-black text-lg shadow-md shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#14B8A6] to-[#5EEAD4] text-[#0B1215] flex items-center justify-center font-black text-lg shadow-md shrink-0">
                 BP
               </div>
               <div className="truncate">
                 <span className="font-bold text-white tracking-wide text-base block leading-tight">BidPilot</span>
-                <span className="text-[11px] text-cyan-400 font-medium tracking-wider uppercase block">Enterprise AI</span>
+                <span className="text-[11px] text-[#5EEAD4] font-medium tracking-wider uppercase block">Enterprise AI</span>
               </div>
             </div>
           ) : (
             <div className="mx-auto">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#06B6D4] text-white flex items-center justify-center font-black text-lg shadow-md">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#14B8A6] to-[#5EEAD4] text-[#0B1215] flex items-center justify-center font-black text-lg shadow-md">
                 BP
               </div>
             </div>
@@ -68,7 +68,7 @@ export default function AppLayout() {
 
           <button 
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors hidden md:block"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#162429] transition-colors hidden md:block"
             title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
           >
             <Menu className="w-4 h-4" />
@@ -86,14 +86,14 @@ export default function AppLayout() {
                 title={sidebarCollapsed ? item.label : undefined}
                 className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all group relative ${
                   active 
-                    ? 'bg-[#2563EB] text-white shadow-md shadow-blue-900/20 font-semibold' 
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-[#14B8A6] text-[#0B1215] shadow-md shadow-teal-900/30 font-semibold' 
+                    : 'text-slate-300 hover:bg-[#162429] hover:text-white'
                 }`}
               >
-                <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 ${active ? 'text-white' : item.color}`} />
+                <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 ${active ? 'text-[#0B1215]' : item.color}`} />
                 {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 {active && !sidebarCollapsed && (
-                  <div className="absolute right-2 w-1.5 h-1.5 rounded-full bg-cyan-300" />
+                  <div className="absolute right-2 w-1.5 h-1.5 rounded-full bg-[#0B1215]" />
                 )}
               </Link>
             );

@@ -81,6 +81,33 @@ exports.listTasks = async (req, res, next) => {
 };
 
 
+// @desc    Get task by ID
+// @route    GET /api/v1/tasks/:id
+// @access   Private
+exports.getTaskById = async (req, res, next) => {
+  try {
+    const task = await Task.findOne({ _id: req.params.id, organization: req.organization._id, isDeleted: false })
+      .populate('assignedTo', 'name email')
+      .populate('createdBy', 'name email')
+      .populate('tender', 'title tenderNumber')
+      .populate('bidApplication', 'title status');
+
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Task not found' });
+    }
+
+    const taskObj = task.toObject();
+    const isOverdue = taskObj.status !== 'completed' && new Date(taskObj.dueDate) < new Date();
+
+    res.status(200).json({
+      success: true,
+      message: 'Task details fetched successfully',
+      data: { ...taskObj, isOverdue }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 // @desc    Update task status, comments, or details
 // @route    PUT /api/v1/tasks/:id
 // @access   Private

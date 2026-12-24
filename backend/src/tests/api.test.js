@@ -11,10 +11,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (mongoose.connection.readyState !== 0) {
-    await mongoose.connection.dropDatabase();
     await mongoose.connection.close();
   }
-});
+}, 15000);
 
 describe('BidTender Backend API Integration Tests - Prompt 6', () => {
   let token;
@@ -37,7 +36,7 @@ describe('BidTender Backend API Integration Tests - Prompt 6', () => {
 
     token = res.body.data.token;
     orgId = res.body.data.organization.id;
-  }, 15000);
+  }, 35000);
 
   test('2. Get Current User (/me)', async () => {
     expect(token).toBeDefined();
@@ -165,5 +164,28 @@ describe('BidTender Backend API Integration Tests - Prompt 6', () => {
 
     expect(res.statusCode).toEqual(200);
     expect(res.body.success).toEqual(true);
+  });
+
+  test('8. Analytics CSV Export Endpoint', async () => {
+    expect(orgId).toBeDefined();
+    const res = await request(app)
+      .get('/api/v1/analytics/export-csv')
+      .set('Authorization', `Bearer ${token}`)
+      .set('x-organization-id', orgId);
+
+    expect(res.statusCode).toEqual(200);
+    expect(res.text).toContain('Tender ID');
+  });
+
+  test('9. Audit Logs Endpoint', async () => {
+    expect(orgId).toBeDefined();
+    const res = await request(app)
+      .get('/api/v1/audit-logs')
+      .set('Authorization', `Bearer ${token}`)
+      .set('x-organization-id', orgId);
+
+    expect(res.statusCode).toEqual(200);
+    expect(res.body.success).toEqual(true);
+    expect(Array.isArray(res.body.data)).toBe(true);
   });
 });

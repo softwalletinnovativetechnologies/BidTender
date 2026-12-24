@@ -19,7 +19,7 @@ async function run() {
       email: 'admin@bidpilot.ai',
       password: hashedPassword,
       isVerified: true,
-      role: 'admin'
+      role: 'super_admin'
     });
     console.log('Created user:', user._id);
   } else {

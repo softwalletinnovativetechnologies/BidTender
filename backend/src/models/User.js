@@ -25,7 +25,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['super_admin', 'org_admin', 'bid_manager', 'team_member', 'viewer'],
+    enum: ['super_admin', 'org_admin', 'admin', 'bid_manager', 'team_member', 'viewer'],
     default: 'team_member'
   },
   avatar: {

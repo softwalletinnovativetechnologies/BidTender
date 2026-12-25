@@ -17,7 +17,10 @@ const {
   addTenderDocumentRequirement,
   deleteTenderDocumentRequirement,
   deleteTenderDocument,
-  analyzeTenderWithAI
+  analyzeTenderWithAI,
+  analyzeTenderComplianceMatrix,
+  getTenderComplianceMatrix,
+  updateComplianceRequirementStatus
 } = require('../controllers/tenderController');
 const { protect, requireOrganization } = require('../middleware/auth');
 
@@ -40,6 +43,9 @@ router.get('/:id/document-requirements', getTenderDocumentRequirements);
 router.post('/:id/document-requirements', addTenderDocumentRequirement);
 router.post('/:id/bid-decision', analyzeTenderBidDecision);
 router.get('/:id/bid-decision', getTenderBidDecision);
+router.post('/:id/compliance-analysis', analyzeTenderComplianceMatrix);
+router.get('/:id/compliance-analysis', getTenderComplianceMatrix);
+router.put('/:id/compliance-analysis/requirements/:reqId', updateComplianceRequirementStatus);
 
 router.delete('/:id/document-requirements/:reqId', deleteTenderDocumentRequirement);
 

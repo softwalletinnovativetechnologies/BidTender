@@ -24,6 +24,8 @@ export default function TenderDetailPage() {
 
   const [extracting, setExtracting] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [bidDecision, setBidDecision] = useState(null);
+  const [evaluatingBid, setEvaluatingBid] = useState(false);
 
   useEffect(() => {
     fetchTenderDetails();
@@ -32,9 +34,20 @@ export default function TenderDetailPage() {
   const fetchTenderDetails = async () => {
     try {
       setLoading(true);
+      setErrorMsg('');
       const res = await API.get(`/tenders/${id}`);
       setTender(res.data);
       setDocuments(res.data.documents || []);
+
+      const decisionRes = await API.get(`/tenders/${id}/bid-decision`).catch(() => null);
+      if (decisionRes) {
+        const analysisObj = decisionRes.data || decisionRes;
+        if (analysisObj && analysisObj.data) {
+          setBidDecision(analysisObj.data);
+        } else if (analysisObj && analysisObj.overallScore) {
+          setBidDecision(analysisObj);
+        }
+      }
     } catch (err) {
       setErrorMsg(err.message || 'Failed to fetch tender details');
     } finally {
@@ -45,6 +58,8 @@ export default function TenderDetailPage() {
   const handleUploadDocument = async (e) => {
     e.preventDefault();
     try {
+  const [bidDecision, setBidDecision] = useState(null);
+  const [evaluatingBid, setEvaluatingBid] = useState(false);
       setErrorMsg('');
       await API.post(`/tenders/${id}/documents`, uploadForm);
       setSuccessMsg('Document uploaded successfully.');
@@ -370,6 +385,111 @@ export default function TenderDetailPage() {
                 <Cpu className="w-5 h-5" />
                 <h3 className="font-bold text-sm">AI PDF Extraction Insights</h3>
               </div>
+      {/* AI Bid/No-Bid Decision Intelligence Section - Prompt 12 */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-3 bg-emerald-50 rounded-2xl text-emerald-600">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">AI Bid / No-Bid Decision Intelligence</h2>
+              <p className="text-xs text-slate-500">Intelligent decision-support module analyzing eligibility, qualifications, document readiness, deadlines, and financial capacity.</p>
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              try {
+                setEvaluatingBid(true);
+                setErrorMsg('');
+                const res = await API.post(`/tenders/${id}/bid-decision`);
+                const analysisObj = res.data || res;
+                if (analysisObj && analysisObj.data) {
+                  setBidDecision(analysisObj.data);
+                } else if (analysisObj && analysisObj.overallScore) {
+                  setBidDecision(analysisObj);
+                }
+                setSuccessMsg('Bid/No-Bid decision analysis completed successfully.');
+                setTimeout(() => setSuccessMsg(''), 4000);
+              } catch (err) {
+                setErrorMsg(err.response?.data?.message || err.message || 'Failed to run bid decision analysis');
+              } finally {
+                setEvaluatingBid(false);
+              }
+            }}
+            disabled={evaluatingBid}
+            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-sm transition-colors disabled:opacity-50"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>{evaluatingBid ? 'Evaluating Tender...' : 'Analyze Bid / No-Bid'}</span>
+          </button>
+        </div>
+
+        {bidDecision ? (
+          <div className="space-y-6">
+            <div className={`p-6 rounded-2xl border flex flex-col md:flex-row items-center justify-between gap-6 ${
+              bidDecision.recommendation === 'bid' ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' :
+              bidDecision.recommendation === 'no_bid' ? 'bg-rose-50/70 border-rose-200 text-rose-900' :
+              'bg-amber-50/70 border-amber-200 text-amber-900'
+            }`}>
+              <div className="space-y-2 text-center md:text-left">
+                <div className="flex items-center justify-center md:justify-start space-x-2">
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold tracking-wider ${
+                    bidDecision.recommendation === 'bid' ? 'bg-emerald-600 text-white' :
+                    bidDecision.recommendation === 'no_bid' ? 'bg-rose-600 text-white' :
+                    'bg-amber-600 text-white'
+                  }`}>
+                    {bidDecision.recommendation === 'conditional_bid' ? 'NEEDS REVIEW' : bidDecision.recommendation.toUpperCase()}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500">Decision Intelligence Recommendation</span>
+                </div>
+                <p className="text-sm font-medium leading-relaxed">{bidDecision.aiAnalysisSummary}</p>
+              </div>
+
+              <div className="flex flex-col items-center justify-center bg-white px-6 py-4 rounded-xl border border-slate-200/80 shadow-sm min-w-[140px]">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Suitability Score</span>
+                <span className={`text-3xl font-black font-mono mt-0.5 ${
+                  bidDecision.overallScore >= 75 ? 'text-emerald-600' :
+                  bidDecision.overallScore >= 50 ? 'text-amber-600' : 'text-rose-600'
+                }`}>
+                  {bidDecision.overallScore}/100
+                </span>
+              </div>
+            </div>
+
+            {/* Criteria Breakdown */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Decision Scoring Breakdown</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {(bidDecision.criteriaEvaluations || []).map((crit, idx) => (
+                  <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800">{crit.criterion}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase ${
+                        crit.status === 'pass' ? 'bg-emerald-100 text-emerald-800' :
+                        crit.status === 'warning' ? 'bg-amber-100 text-amber-800' :
+                        crit.status === 'unknown' ? 'bg-blue-100 text-blue-800' :
+                        'bg-rose-100 text-rose-800'
+                      }`}>
+                        {crit.status} ({crit.score} pts)
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-normal">{crit.notes}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-8 text-slate-400 space-y-2">
+            <ShieldCheck className="w-10 h-10 mx-auto text-slate-300 animate-pulse" />
+            <p className="text-xs font-medium text-slate-600">No Bid Decision Analysis Run Yet</p>
+            <p className="text-[11px] text-slate-400">Click "Analyze Bid / No-Bid" above to evaluate tender suitability, document readiness, and win probability.</p>
+          </div>
+        )}
+      </div>
+
+
               <p className="text-xs text-slate-300 line-clamp-4 font-mono bg-slate-800 p-3 rounded-xl border border-slate-700">
                 {tender.extractedInfo.rawText}
               </p>

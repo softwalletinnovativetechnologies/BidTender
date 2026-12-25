@@ -12,6 +12,8 @@ const {
   extractPdfData,
   confirmExtractedInfo,
   getTenderDocumentRequirements,
+  analyzeTenderBidDecision,
+  getTenderBidDecision,
   addTenderDocumentRequirement,
   deleteTenderDocumentRequirement,
   deleteTenderDocument,
@@ -36,6 +38,9 @@ router.post('/:id/documents/:docId/extract', extractPdfData);
 router.post('/:id/ai-analyze', analyzeTenderWithAI);
 router.get('/:id/document-requirements', getTenderDocumentRequirements);
 router.post('/:id/document-requirements', addTenderDocumentRequirement);
+router.post('/:id/bid-decision', analyzeTenderBidDecision);
+router.get('/:id/bid-decision', getTenderBidDecision);
+
 router.delete('/:id/document-requirements/:reqId', deleteTenderDocumentRequirement);
 
 router.put('/:id/confirm-extraction', confirmExtractedInfo);

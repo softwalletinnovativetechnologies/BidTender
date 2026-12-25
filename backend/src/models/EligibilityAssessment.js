@@ -31,13 +31,23 @@ const eligibilityAssessmentSchema = new mongoose.Schema({
   },
   criteriaEvaluations: [{
     criterion: String,
-    status: { type: String, enum: ['pass', 'fail', 'warning'] },
+    status: { type: String, enum: ['pass', 'fail', 'warning', 'unknown'] },
     notes: String,
     score: Number
   }],
   aiAnalysisSummary: {
     type: String,
     default: ''
+  },
+  detailedAnalysis: {
+    recommendation: String,
+    suitabilityScore: Number,
+    matchedRequirements: [String],
+    missingQualifications: [String],
+    missingDocuments: [String],
+    potentialRisks: [{ category: String, severity: String, description: String, reason: String }],
+    reasons: [String],
+    suggestedActions: [String]
   },
   isDeleted: {
     type: Boolean,
@@ -47,6 +57,5 @@ const eligibilityAssessmentSchema = new mongoose.Schema({
   timestamps: true
 });
 
-eligibilityAssessmentSchema.index({ tender: 1 });
-
 module.exports = mongoose.model('EligibilityAssessment', eligibilityAssessmentSchema);
+

@@ -87,6 +87,10 @@ const tenderSchema = new mongoose.Schema({
     financialRequirements: [{ type: String }],
     extractedAt: { type: Date }
   },
+  aiAnalysisPayload: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
   extractedInfoConfirmed: {
     type: Boolean,
     default: false

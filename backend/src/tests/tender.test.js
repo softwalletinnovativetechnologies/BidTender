@@ -20,9 +20,9 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
       .post('/api/v1/auth/register')
       .send({
         name: 'Tender Admin',
-        email: `tender_admin_${Date.now()}_${Math.random()}@tenderorg.com`,
+        email: `tender_admin_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@tenderorg.com`,
         password: 'password123',
-        organizationName: 'Tender Corp Inc'
+        organizationName: 'Tender Corp ' + Date.now()
       });
 
     token = regRes.body.data.token;
@@ -33,9 +33,9 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
       .post('/api/v1/auth/register')
       .send({
         name: 'Attacker User',
-        email: `attacker_${Date.now()}_${Math.random()}@attackerorg.com`,
+        email: `attacker_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@attackerorg.com`,
         password: 'password123',
-        organizationName: 'Attacker Org LLC'
+        organizationName: 'Attacker Org ' + Date.now()
       });
 
     otherToken = regRes2.body.data.token;
@@ -121,6 +121,33 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
     documentId = res.body.data._id;
   });
 
+  test('4b. Delete Tender Document Attachment', async () => {
+    // Test uploading another temp doc to delete
+    const uploadRes = await request(app)
+      .post(`/api/v1/tenders/${tenderId}/documents`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('x-organization-id', orgId)
+      .send({
+        name: 'Temp_Doc_To_Delete.pdf',
+        fileUrl: 'https://storage.bidtender.io/tenders/temp.pdf',
+        fileType: 'application/pdf',
+        fileSize: 102400,
+        documentType: 'other'
+      });
+
+    expect(uploadRes.statusCode).toEqual(201);
+    const tempDocId = uploadRes.body.data._id;
+
+    // Delete the temp doc using the DELETE endpoint
+    const delRes = await request(app)
+      .delete(`/api/v1/tenders/${tenderId}/documents/${tempDocId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('x-organization-id', orgId);
+
+    expect(delRes.statusCode).toEqual(200);
+    expect(delRes.body.success).toEqual(true);
+  });
+
   test('5. PDF Text Extraction & Automated Analysis', async () => {
     expect(tenderId).toBeDefined();
     expect(documentId).toBeDefined();
@@ -173,4 +200,31 @@ describe('BidTender Tender Management & PDF Processing API Tests - Prompt 7', ()
 
     expect(res.statusCode).toEqual(404);
   });
+  test('8. Perform AI Tender Document Analysis & Risk Assessment - Prompt 11', async () => {
+    expect(tenderId).toBeDefined();
+
+    const aiRes = await request(app)
+      .post(`/api/v1/tenders/${tenderId}/ai-analyze`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('x-organization-id', orgId);
+
+    expect(aiRes.statusCode).toEqual(200);
+    expect(aiRes.body.success).toEqual(true);
+    expect(aiRes.body.data).toHaveProperty('analysis');
+    expect(aiRes.body.data.analysis).toHaveProperty('executiveSummary');
+    expect(aiRes.body.data.analysis).toHaveProperty('risks');
+    expect(aiRes.body.data.analysis.risks.length).toBeGreaterThan(0);
+  });
+
+  test('9. Enforce Tenant Isolation for AI Tender Analysis', async () => {
+    expect(tenderId).toBeDefined();
+
+    const res = await request(app)
+      .post(`/api/v1/tenders/${tenderId}/ai-analyze`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .set('x-organization-id', '000000000000000000000000');
+
+    expect(res.statusCode).toEqual(404);
+  });
 });
+

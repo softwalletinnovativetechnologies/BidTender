@@ -70,6 +70,20 @@ export default function TenderDetailPage() {
       setExtracting(false);
     }
   };
+  const handleDeleteDocument = async (docId, docName) => {
+    if (!window.confirm(`Are you sure you want to remove document "${docName}"?`)) return;
+    try {
+      setErrorMsg('');
+      await API.delete(`/tenders/${id}/documents/${docId}`);
+      setSuccessMsg('Document removed successfully.');
+      fetchTenderDetails();
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to remove document');
+    }
+  };
+
+
 
   const handleApplyToTender = async () => {
     if (!window.confirm('Create a new Bid Application for this tender?')) return;
@@ -313,15 +327,24 @@ export default function TenderDetailPage() {
                         <FileText className="w-4 h-4 text-brand-600 flex-shrink-0" />
                         <span className="text-xs font-semibold text-slate-800 truncate">{doc.name}</span>
                       </div>
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-1 hover:bg-slate-200 rounded-md text-slate-600"
-                        title="Download Document"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
+                      <div className="flex items-center space-x-1">
+                        <a
+                          href={doc.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1 hover:bg-slate-200 rounded-md text-slate-600"
+                          title="Download Document"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                        <button
+                          onClick={() => handleDeleteDocument(doc._id, doc.name)}
+                          className="p-1 hover:bg-red-50 rounded-md text-slate-400 hover:text-red-600 transition-colors"
+                          title="Remove Document"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[10px] text-slate-500">
                       <span>{doc.documentType || 'RFP Doc'}</span>
@@ -353,6 +376,107 @@ export default function TenderDetailPage() {
             </div>
           )}
         </div>
+      {/* AI Tender Document Analyzer Section - Prompt 11 */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-3 bg-brand-50 rounded-2xl text-brand-600">
+              <Cpu className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">AI Tender Document Analyzer</h2>
+              <p className="text-xs text-slate-500">Automatically analyze uploaded RFP/PDF documents, extract key requirements, dates, and compliance risks.</p>
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              if (!documents || documents.length === 0) {
+                setErrorMsg('Please upload a PDF or DOCX tender document before starting analysis.');
+                return;
+              }
+              try {
+                setExtracting(true);
+                setErrorMsg('');
+                const res = await API.post(`/tenders/${id}/ai-analyze`);
+                const responseData = res?.data?.data || {};
+                setTender(responseData.updatedTender || responseData.tender || responseData);
+                setSuccessMsg('AI Tender Analysis completed successfully.');
+                setTimeout(() => setSuccessMsg(''), 4000);
+              } catch (err) {
+                setErrorMsg(err.response?.data?.message || err.message || 'Failed to run AI tender analysis');
+              } finally {
+                setExtracting(false);
+              }
+            }}
+            disabled={extracting || !documents || documents.length === 0}
+            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-sm transition-colors disabled:opacity-50"
+            title={!documents || documents.length === 0 ? 'Please upload a PDF or DOCX tender document before starting analysis.' : 'Analyze document'}
+          >
+            <Cpu className="w-4 h-4" />
+            <span>{extracting ? 'Analyzing Document with AI...' : 'Analyze Document'}</span>
+          </button>
+        </div>
+
+        {tender.aiAnalysisPayload?.analysis ? (
+          <div className="space-y-6">
+            <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-brand-400 uppercase tracking-wider flex items-center space-x-1.5">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>AI Executive Summary (Confidence: {tender.aiAnalysisPayload.analysis.confidenceScore || 90}%)</span>
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded">
+                  {tender.aiAnalysisPayload.providerUsed || 'BidPilot AI Engine'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed">
+                {tender.aiAnalysisPayload.analysis.executiveSummary}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Department / Agency</span>
+                <p className="text-sm font-bold text-slate-900">{tender.aiAnalysisPayload.analysis.department || tender.issuingAgency}</p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Estimated Value</span>
+                <p className="text-sm font-bold text-emerald-700">${tender.aiAnalysisPayload.analysis.estimatedValue?.toLocaleString() || tender.estimatedValue?.amount || 'N/A'}</p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">EMD Amount</span>
+                <p className="text-sm font-bold text-indigo-700">${tender.aiAnalysisPayload.analysis.emdAmount?.toLocaleString() || tender.emd?.amount || 'N/A'}</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Important Dates & Deadlines</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                {(tender.aiAnalysisPayload.analysis.importantDates || []).map((dt, idx) => (
+                  <div key={idx} className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-600">{dt.label}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                        dt.status === 'Expired' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                      }`}>
+                        {dt.status || 'Upcoming'}
+                      </span>
+                    </div>
+                    <p className="text-xs font-mono font-bold text-slate-900">{new Date(dt.date).toLocaleDateString()}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-8 text-slate-400 space-y-2">
+            <Cpu className="w-10 h-10 mx-auto text-slate-300 animate-pulse" />
+            <p className="text-xs font-medium text-slate-600">No AI Analysis Run Yet</p>
+            <p className="text-[11px] text-slate-400">Click "Analyze Document" above to automatically analyze tender requirements and identify risks.</p>
+          </div>
+        )}
+      </div>
+
       </div>
 
       {/* Upload Modal */}

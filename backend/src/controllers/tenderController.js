@@ -362,6 +362,168 @@ exports.listTenderDocuments = async (req, res, next) => {
     next(error);
   }
 };
+// @desc    Delete / Remove tender document attachment
+// @route   DELETE /api/v1/tenders/:id/documents/:docId
+// @access  Private
+exports.deleteTenderDocument = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const doc = await TenderDocument.findOne({
+      _id: req.params.docId,
+      tender: tender._id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!doc) {
+      return res.status(404).json({ success: false, message: 'Tender document attachment not found' });
+    }
+
+    doc.isDeleted = true;
+    await doc.save();
+
+    await logAudit({
+      organizationId: req.organization._id,
+      userId: req.user._id,
+      action: 'DELETE',
+      module: 'document',
+      targetId: doc._id,
+      details: `Removed tender document attachment ${doc.name} from tender ${tender.title}`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Tender document removed successfully',
+      data: {}
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+const { analyzeTenderDocument } = require('../services/aiAnalyzerService');
+
+// @desc    Perform AI Tender Document Analysis
+// @route   POST /api/v1/tenders/:id/ai-analyze
+// @access  Private
+exports.analyzeTenderWithAI = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found in organization' });
+    }
+
+    const TenderDocument = require('../models/TenderDocument');
+    const docs = await TenderDocument.find({ tender: tender._id, organization: req.organization._id, isDeleted: false });
+    
+    if (!docs || docs.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please upload a PDF or DOCX tender document before starting analysis.'
+      });
+    }
+
+    // Auto-extract on the fly if fileUrl is present but extractedData is missing/empty
+    if ((!docs[0].extractedData?.textContent || docs[0].extractedData.textContent.trim().length < 10) && docs[0].fileUrl) {
+      console.log(`[BidPilot AI Analyzer] Auto-extracting content from document URL: ${docs[0].fileUrl}`);
+      try {
+        const extracted = await extractTenderDetailsFromPDF(docs[0].fileUrl, docs[0].name);
+        docs[0].extractedData = {
+          textContent: extracted.rawText,
+          summary: `Extracted ${extracted.eligibilityCriteria.length} criteria items`,
+          extractedAt: new Date()
+        };
+        await docs[0].save();
+        tender.extractedInfo = extracted;
+        await tender.save();
+      } catch (extractErr) {
+        console.warn(`[BidPilot AI Analyzer] Auto-extraction warning: ${extractErr.message}`);
+      }
+    }
+
+    if (!docs[0].extractedData?.textContent || docs[0].extractedData.textContent.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        message: 'Insufficient document content. Please upload a valid tender document.'
+      });
+    }
+
+    const rawText = docs[0].extractedData.textContent;
+
+
+    const analysisResult = await analyzeTenderDocument(rawText, {
+      title: tender.title,
+      tenderNumber: tender.tenderNumber,
+      issuingAgency: tender.issuingAgency,
+      estimatedValue: tender.estimatedValue,
+      emd: tender.emd,
+      submissionDeadline: tender.submissionDeadline
+    });
+
+    if (!analysisResult.success) {
+      return res.status(400).json({
+        success: false,
+        message: analysisResult.error || 'Insufficient document content. Please upload a valid tender document.'
+      });
+    }
+
+    // Save analysis against tender only after successful analysis
+    tender.extractedInfo = {
+      rawText: rawText,
+      issuingAgency: analysisResult.analysis.department !== 'Not found in document' ? analysisResult.analysis.department : tender.issuingAgency,
+      estimatedValue: analysisResult.analysis.estimatedValue || tender.estimatedValue?.amount || 0,
+      submissionDeadline: analysisResult.analysis.submissionDeadline ? new Date(analysisResult.analysis.submissionDeadline) : tender.submissionDeadline,
+      emd: analysisResult.analysis.emdAmount || tender.emd?.amount || 0,
+      eligibilityCriteria: analysisResult.analysis.eligibilityCriteria || [],
+      requiredDocuments: analysisResult.analysis.requiredDocuments || [],
+      technicalRequirements: analysisResult.analysis.technicalRequirements || [],
+      financialRequirements: analysisResult.analysis.financialRequirements || [],
+      extractedAt: new Date()
+    };
+    
+    tender.aiAnalysisPayload = analysisResult;
+    await tender.save();
+
+    await logAudit({
+      organizationId: req.organization._id,
+      userId: req.user._id,
+      action: 'AI_ANALYZE_TENDER',
+      module: 'tender',
+      targetId: tender._id,
+      details: `Performed AI tender document analysis for ${tender.title}`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'AI tender document analysis completed successfully',
+      data: {
+        tenderId: tender._id,
+        analysis: analysisResult.analysis,
+        providerUsed: analysisResult.providerUsed,
+        updatedTender: tender,
+        tender: tender
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 // @desc    Extract PDF text and structured metadata from tender document
 // @route   POST /api/v1/tenders/:id/documents/:docId/extract
@@ -389,7 +551,7 @@ exports.extractPdfData = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Tender document not found' });
     }
 
-    const extracted = await extractTenderDetailsFromPDF(null, doc.name);
+    const extracted = await extractTenderDetailsFromPDF(doc.fileUrl, doc.name);
 
     doc.extractedData = {
       textContent: extracted.rawText,

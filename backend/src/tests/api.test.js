@@ -25,7 +25,7 @@ describe('BidTender Backend API Integration Tests - Prompt 6', () => {
       .post('/api/v1/auth/register')
       .send({
         name: 'Test Admin',
-        email: `admin_${Date.now()}_${Math.random()}@testorg.com`,
+        email: `admin_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@testorg.com`,
         password: 'password123',
         organizationName: 'Test Corp'
       });

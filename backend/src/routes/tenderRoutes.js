@@ -13,7 +13,9 @@ const {
   confirmExtractedInfo,
   getTenderDocumentRequirements,
   addTenderDocumentRequirement,
-  deleteTenderDocumentRequirement
+  deleteTenderDocumentRequirement,
+  deleteTenderDocument,
+  analyzeTenderWithAI
 } = require('../controllers/tenderController');
 const { protect, requireOrganization } = require('../middleware/auth');
 
@@ -29,7 +31,9 @@ router.delete('/:id', deleteTender);
 // Tender Document & PDF Extraction Routes
 router.post('/:id/documents', uploadTenderDocument);
 router.get('/:id/documents', listTenderDocuments);
+router.delete('/:id/documents/:docId', deleteTenderDocument);
 router.post('/:id/documents/:docId/extract', extractPdfData);
+router.post('/:id/ai-analyze', analyzeTenderWithAI);
 router.get('/:id/document-requirements', getTenderDocumentRequirements);
 router.post('/:id/document-requirements', addTenderDocumentRequirement);
 router.delete('/:id/document-requirements/:reqId', deleteTenderDocumentRequirement);

@@ -26,6 +26,9 @@ export default function TenderDetailPage() {
   const [applying, setApplying] = useState(false);
   const [bidDecision, setBidDecision] = useState(null);
   const [evaluatingBid, setEvaluatingBid] = useState(false);
+  const [complianceMatrix, setComplianceMatrix] = useState(null);
+  const [analyzingCompliance, setAnalyzingCompliance] = useState(false);
+  const [updatingReqId, setUpdatingReqId] = useState(null);
 
   useEffect(() => {
     fetchTenderDetails();
@@ -48,6 +51,16 @@ export default function TenderDetailPage() {
           setBidDecision(analysisObj);
         }
       }
+
+      const complianceRes = await API.get(`/tenders/${id}/compliance-analysis`).catch(() => null);
+      if (complianceRes) {
+        const matrixObj = complianceRes.data || complianceRes;
+        if (matrixObj && matrixObj.data) {
+          setComplianceMatrix(matrixObj.data);
+        } else if (matrixObj && matrixObj.requirements) {
+          setComplianceMatrix(matrixObj);
+        }
+      }
     } catch (err) {
       setErrorMsg(err.message || 'Failed to fetch tender details');
     } finally {
@@ -55,11 +68,51 @@ export default function TenderDetailPage() {
     }
   };
 
+  const handleAnalyzeCompliance = async () => {
+    try {
+      setAnalyzingCompliance(true);
+      setErrorMsg('');
+      const res = await API.post(`/tenders/${id}/compliance-analysis`);
+      const matrixObj = res.data || res;
+      if (matrixObj && matrixObj.data) {
+        setComplianceMatrix(matrixObj.data);
+      } else if (matrixObj && matrixObj.requirements) {
+        setComplianceMatrix(matrixObj);
+      }
+      setSuccessMsg('AI Tender Compliance & Eligibility Matrix analysis completed successfully.');
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to run compliance analysis');
+    } finally {
+      setAnalyzingCompliance(false);
+    }
+  };
+
+  const handleUpdateRequirementStatus = async (reqId, newStatus) => {
+    try {
+      setUpdatingReqId(reqId);
+      setErrorMsg('');
+      const res = await API.put(`/tenders/${id}/compliance-analysis/requirements/${reqId}`, {
+        status: newStatus
+      });
+      const matrixObj = res.data || res;
+      if (matrixObj && matrixObj.data) {
+        setComplianceMatrix(matrixObj.data);
+      } else if (matrixObj && matrixObj.requirements) {
+        setComplianceMatrix(matrixObj);
+      }
+      setSuccessMsg('Requirement verification status updated successfully.');
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to update requirement status');
+    } finally {
+      setUpdatingReqId(null);
+    }
+  };
+
   const handleUploadDocument = async (e) => {
     e.preventDefault();
     try {
-  const [bidDecision, setBidDecision] = useState(null);
-  const [evaluatingBid, setEvaluatingBid] = useState(false);
       setErrorMsg('');
       await API.post(`/tenders/${id}/documents`, uploadForm);
       setSuccessMsg('Document uploaded successfully.');
@@ -379,13 +432,162 @@ export default function TenderDetailPage() {
           </div>
 
           {/* AI Extraction Info */}
+
+
           {tender.extractedInfo && tender.extractedInfo.rawText && (
             <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-4 shadow-sm">
               <div className="flex items-center space-x-2 text-brand-400">
                 <Cpu className="w-5 h-5" />
                 <h3 className="font-bold text-sm">AI PDF Extraction Insights</h3>
               </div>
-      {/* AI Bid/No-Bid Decision Intelligence Section - Prompt 12 */}
+      {/* AI Tender Compliance & Eligibility Matrix - Prompt 13 */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-3 bg-indigo-50 rounded-2xl text-indigo-600">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">AI Tender Compliance & Eligibility Matrix</h2>
+              <p className="text-xs text-slate-500">Comprehensive requirement-by-requirement compliance verification and evidence matching against RFP terms.</p>
+            </div>
+          </div>
+          <button
+            onClick={handleAnalyzeCompliance}
+            disabled={analyzingCompliance}
+            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-sm transition-colors disabled:opacity-50"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>{analyzingCompliance ? 'Analyzing Compliance...' : 'Analyze Tender Compliance'}</span>
+          </button>
+        </div>
+
+        {complianceMatrix ? (
+          <div className="space-y-6">
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Total Req.</span>
+                <p className="text-xl font-bold font-mono text-slate-900">{complianceMatrix.totalRequirements || 0}</p>
+              </div>
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-emerald-700 uppercase">Compliant</span>
+                <p className="text-xl font-bold font-mono text-emerald-800">{complianceMatrix.compliantCount || 0}</p>
+              </div>
+              <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-rose-700 uppercase">Non-Compliant</span>
+                <p className="text-xl font-bold font-mono text-rose-800">{complianceMatrix.nonCompliantCount || 0}</p>
+              </div>
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-amber-700 uppercase">Needs Review</span>
+                <p className="text-xl font-bold font-mono text-amber-800">{complianceMatrix.needsReviewCount || 0}</p>
+              </div>
+              <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-orange-700 uppercase">Missing Docs</span>
+                <p className="text-xl font-bold font-mono text-orange-800">{complianceMatrix.missingDocumentCount || 0}</p>
+              </div>
+              <div className="bg-brand-50 border border-brand-200 rounded-xl p-4 text-center space-y-1">
+                <span className="text-[11px] font-semibold text-brand-700 uppercase">Compliance %</span>
+                <p className="text-xl font-bold font-mono text-brand-800">{complianceMatrix.overallCompliancePercentage || 0}%</p>
+              </div>
+            </div>
+
+            {complianceMatrix.summaryNarrative && (
+              <div className="bg-slate-900 text-white rounded-xl p-4 space-y-1 text-xs">
+                <span className="font-bold text-brand-400 uppercase tracking-wider">AI Compliance Summary Narrative</span>
+                <p className="text-slate-200 leading-relaxed mt-1">{complianceMatrix.summaryNarrative}</p>
+              </div>
+            )}
+
+            {/* Requirements Table / Cards */}
+            <div className="space-y-4">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Requirement Verification Matrix</h3>
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+                      <th className="p-3">Requirement</th>
+                      <th className="p-3">Category</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">AI Explanation</th>
+                      <th className="p-3">Evidence</th>
+                      <th className="p-3 text-right">Verification</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 bg-white">
+                    {(complianceMatrix.requirements || []).map((req) => (
+                      <tr key={req._id} className="hover:bg-slate-50/80">
+                        <td className="p-3 font-medium text-slate-900 max-w-xs">
+                          <p>{req.requirementText}</p>
+                          {req.recommendation && (
+                            <p className="text-[10px] text-indigo-600 mt-1 italic">Recommendation: {req.recommendation}</p>
+                          )}
+                        </td>
+                        <td className="p-3 text-slate-600 whitespace-nowrap">
+                          <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-700 font-medium">
+                            {req.category || 'General'}
+                          </span>
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                            req.status === 'COMPLIANT' ? 'bg-emerald-100 text-emerald-800' :
+                            req.status === 'NON_COMPLIANT' ? 'bg-rose-100 text-rose-800' :
+                            req.status === 'MISSING_DOCUMENT' ? 'bg-orange-100 text-orange-800' :
+                            'bg-amber-100 text-amber-800'
+                          }`}>
+                            {req.status?.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="p-3 text-slate-600 max-w-sm">
+                          <p className="line-clamp-3">{req.explanation || 'No explanation provided.'}</p>
+                        </td>
+                        <td className="p-3 text-slate-600 max-w-xs">
+                          {req.matchedEvidence?.documentName || req.matchedEvidence?.title ? (
+                            <div className="space-y-0.5">
+                              <span className="font-semibold text-slate-800 block truncate">
+                                {req.matchedEvidence.documentName || req.matchedEvidence.title}
+                              </span>
+                              {req.matchedEvidence.detail && (
+                                <span className="text-[10px] text-slate-400 block truncate">{req.matchedEvidence.detail}</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-rose-500 font-medium italic">No evidence attached</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <select
+                            value={req.status}
+                            onChange={(e) => handleUpdateRequirementStatus(req._id, e.target.value)}
+                            disabled={updatingReqId === req._id}
+                            className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
+                          >
+                            <option value="COMPLIANT">Compliant</option>
+                            <option value="NON_COMPLIANT">Non-Compliant</option>
+                            <option value="NEEDS_REVIEW">Needs Review</option>
+                            <option value="MISSING_DOCUMENT">Missing Document</option>
+                          </select>
+                          {updatingReqId === req._id && (
+                            <span className="text-[10px] text-slate-400 block mt-0.5">Updating...</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-10 text-slate-400 space-y-3">
+            <ShieldCheck className="w-12 h-12 mx-auto text-slate-300 animate-pulse" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-700">No Compliance Matrix Generated Yet</p>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">Click "Analyze Tender Compliance" above to run AI compliance checking, verify document evidence, and calculate eligibility scores.</p>
+            </div>
+          </div>
+        )}
+      </div>
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center space-x-3">

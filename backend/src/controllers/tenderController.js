@@ -1,7 +1,9 @@
 const Tender = require('../models/Tender');
 const TenderDocument = require('../models/TenderDocument');
+const TenderComplianceMatrix = require('../models/TenderComplianceMatrix');
 const { logAudit } = require('../utils/auditLogger');
 const { extractTenderDetailsFromPDF } = require('../services/pdfProcessor');
+const { analyzeTenderCompliance } = require('../services/aiComplianceService');
 
 // @desc    Create tender
 // @route   POST /api/v1/tenders
@@ -876,6 +878,165 @@ exports.getTenderBidDecision = async (req, res, next) => {
     next(error);
   }
 };
+
+
+
+// @desc    Perform AI Tender Compliance & Eligibility Matrix Analysis
+// @route   POST /api/v1/tenders/:id/compliance-analysis
+// @access  Private
+exports.analyzeTenderComplianceMatrix = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const matrixData = await analyzeTenderCompliance(tender, req.organization._id);
+    matrixData.analyzedBy = req.user._id;
+
+    // Check if matrix already exists, update or create preserving history or updating latest
+    let matrix = await TenderComplianceMatrix.findOne({
+      tender: tender._id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (matrix) {
+      matrix.totalRequirements = matrixData.totalRequirements;
+      matrix.compliantCount = matrixData.compliantCount;
+      matrix.nonCompliantCount = matrixData.nonCompliantCount;
+      matrix.needsReviewCount = matrixData.needsReviewCount;
+      matrix.missingDocumentCount = matrixData.missingDocumentCount;
+      matrix.overallCompliancePercentage = matrixData.overallCompliancePercentage;
+      matrix.requirements = matrixData.requirements;
+      matrix.summaryNarrative = matrixData.summaryNarrative;
+      matrix.analyzedBy = req.user._id;
+      await matrix.save();
+    } else {
+      matrix = await TenderComplianceMatrix.create(matrixData);
+    }
+
+    await logAudit({
+      organizationId: req.organization._id,
+      userId: req.user._id,
+      action: 'COMPLIANCE_ANALYSIS',
+      module: 'tender',
+      targetId: tender._id,
+      details: `Generated Tender Compliance & Eligibility Matrix for tender ${tender.title}: ${matrix.overallCompliancePercentage}% compliant`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Tender compliance analysis completed successfully',
+      data: matrix
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get Tender Compliance & Eligibility Matrix results
+// @route   GET /api/v1/tenders/:id/compliance-analysis
+// @access  Private
+exports.getTenderComplianceMatrix = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const matrix = await TenderComplianceMatrix.findOne({
+      tender: tender._id,
+      organization: req.organization._id,
+      isDeleted: false
+    }).populate('analyzedBy', 'name email').populate('requirements.verifiedBy', 'name email');
+
+    res.status(200).json({
+      success: true,
+      message: 'Tender compliance analysis retrieved successfully',
+      data: matrix
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Manually update verification status of a requirement in compliance matrix
+// @route   PUT /api/v1/tenders/:id/compliance-analysis/requirements/:reqId
+// @access  Private (Owner/Admin/Manager)
+exports.updateComplianceRequirementStatus = async (req, res, next) => {
+  try {
+    const { status, explanation } = req.body;
+    if (!['COMPLIANT', 'NON_COMPLIANT', 'NEEDS_REVIEW', 'MISSING_DOCUMENT'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid compliance status' });
+    }
+
+    const matrix = await TenderComplianceMatrix.findOne({
+      tender: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!matrix) {
+      return res.status(404).json({ success: false, message: 'Compliance matrix not found for tender' });
+    }
+
+    const requirement = matrix.requirements.id(req.params.reqId);
+    if (!requirement) {
+      return res.status(404).json({ success: false, message: 'Requirement not found' });
+    }
+
+    requirement.status = status;
+    if (explanation) requirement.explanation = explanation;
+    requirement.isManuallyVerified = true;
+    requirement.verifiedBy = req.user._id;
+    requirement.verifiedAt = new Date();
+
+    // Recalculate summary counts & percentage
+    const total = matrix.requirements.length;
+    const compliant = matrix.requirements.filter(r => r.status === 'COMPLIANT').length;
+    const nonCompliant = matrix.requirements.filter(r => r.status === 'NON_COMPLIANT').length;
+    const needsReview = matrix.requirements.filter(r => r.status === 'NEEDS_REVIEW').length;
+    const missingDoc = matrix.requirements.filter(r => r.status === 'MISSING_DOCUMENT').length;
+
+    matrix.totalRequirements = total;
+    matrix.compliantCount = compliant;
+    matrix.nonCompliantCount = nonCompliant;
+    matrix.needsReviewCount = needsReview;
+    matrix.missingDocumentCount = missingDoc;
+    matrix.overallCompliancePercentage = total > 0 ? Math.round((compliant / total) * 100) : 0;
+
+    await matrix.save();
+
+    await logAudit({
+      organizationId: req.organization._id,
+      userId: req.user._id,
+      action: 'UPDATE',
+      module: 'tender',
+      targetId: matrix._id,
+      details: `Manually updated compliance requirement status to ${status} for "${requirement.requirementText.substring(0, 40)}..."`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Compliance requirement status updated successfully',
+      data: matrix
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 // @access  Private
 exports.confirmExtractedInfo = async (req, res, next) => {

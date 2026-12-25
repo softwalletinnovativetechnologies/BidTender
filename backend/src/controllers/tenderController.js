@@ -782,6 +782,101 @@ exports.deleteTenderDocumentRequirement = async (req, res, next) => {
 
 // @desc    Review and confirm extracted tender information
 // @route   PUT /api/v1/tenders/:id/confirm-extraction
+const { analyzeBidDecision } = require('../services/aiDecisionService');
+const EligibilityAssessment = require('../models/EligibilityAssessment');
+
+// @desc    Perform AI Bid/No-Bid Decision Analysis
+// @route   POST /api/v1/tenders/:id/bid-decision
+// @access  Private
+exports.analyzeTenderBidDecision = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const assessmentData = await analyzeBidDecision(tender, req.organization._id);
+    assessmentData.evaluatedBy = req.user._id;
+
+    // Check if assessment already exists for this tender, update or create
+    let assessment = await EligibilityAssessment.findOne({
+      tender: tender._id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (assessment) {
+      assessment.overallScore = assessmentData.overallScore;
+      assessment.recommendation = assessmentData.recommendation;
+      assessment.criteriaEvaluations = assessmentData.criteriaEvaluations;
+      assessment.aiAnalysisSummary = assessmentData.aiAnalysisSummary;
+      assessment.evaluatedBy = req.user._id;
+      assessment.detailedAnalysis = assessmentData.detailedAnalysis;
+      await assessment.save();
+    } else {
+      assessment = await EligibilityAssessment.create(assessmentData);
+    }
+
+    // Also attach detailed payload to tender for quick retrieval
+    tender.bidDecisionAssessment = assessment;
+    await tender.save();
+
+    await logAudit({
+      organizationId: req.organization._id,
+      userId: req.user._id,
+      action: 'BID_DECISION_ANALYZE',
+      module: 'tender',
+      targetId: tender._id,
+      details: `Generated Bid/No-Bid Decision Analysis for tender ${tender.title}: ${assessment.recommendation.toUpperCase()} (${assessment.overallScore}/100)`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Bid/No-Bid Decision Analysis completed successfully',
+      data: assessment
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get Bid/No-Bid Decision Analysis history / latest result for tender
+// @route   GET /api/v1/tenders/:id/bid-decision
+// @access  Private
+exports.getTenderBidDecision = async (req, res, next) => {
+  try {
+    const tender = await Tender.findOne({
+      _id: req.params.id,
+      organization: req.organization._id,
+      isDeleted: false
+    });
+
+    if (!tender) {
+      return res.status(404).json({ success: false, message: 'Tender not found' });
+    }
+
+    const assessments = await EligibilityAssessment.find({
+      tender: tender._id,
+      organization: req.organization._id,
+      isDeleted: false
+    }).sort('-createdAt').populate('evaluatedBy', 'name email');
+
+    res.status(200).json({
+      success: true,
+      message: 'Bid decision analysis retrieved successfully',
+      data: assessments.length > 0 ? assessments[0] : null,
+      history: assessments
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @access  Private
 exports.confirmExtractedInfo = async (req, res, next) => {
   try {

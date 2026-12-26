@@ -15,6 +15,9 @@ const bidRoutes = require('./routes/bidRoutes');
 const taskApprovalRoutes = require('./routes/taskApprovalRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const winProbabilityRoutes = require('./routes/winProbabilityRoutes');
+const winProbabilityAnalyticsRoutes = require('./routes/winProbabilityAnalyticsRoutes');
+
 
 // Load env vars if not test
 if (process.env.NODE_ENV !== 'test') {
@@ -56,6 +59,10 @@ app.use('/api/v1/bids', bidRoutes);
 app.use('/api/v1', taskApprovalRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1', adminRoutes);
+app.use('/api/v1', winProbabilityRoutes);
+app.use('/api/v1', winProbabilityAnalyticsRoutes);
+
+
 
 // Root route
 app.get('/', (req, res) => {

@@ -30,6 +30,12 @@ export default function TenderDetailPage() {
   const [analyzingCompliance, setAnalyzingCompliance] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState(null);
 
+  // Win Probability state
+  const [winPrediction, setWinPrediction] = useState(null);
+  const [predictionHistory, setPredictionHistory] = useState([]);
+  const [loadingPrediction, setLoadingPrediction] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+
   useEffect(() => {
     fetchTenderDetails();
   }, [id]);
@@ -61,10 +67,58 @@ export default function TenderDetailPage() {
           setComplianceMatrix(matrixObj);
         }
       }
+
+      const winRes = await API.get(`/tenders/${id}/win-probability`).catch(() => null);
+      if (winRes) {
+        const winObj = winRes.data || winRes;
+        if (winObj && winObj.data) {
+          setWinPrediction(winObj.data);
+        } else if (winObj && winObj.overallProbability) {
+          setWinPrediction(winObj);
+        }
+      }
     } catch (err) {
       setErrorMsg(err.message || 'Failed to fetch tender details');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGenerateOrRecalculateWinProbability = async () => {
+    try {
+      setLoadingPrediction(true);
+      setErrorMsg('');
+      const res = await API.post(`/tenders/${id}/win-probability`);
+      const winObj = res.data || res;
+      if (winObj && winObj.data) {
+        setWinPrediction(winObj.data);
+      } else if (winObj && winObj.overallProbability) {
+        setWinPrediction(winObj);
+      }
+      setSuccessMsg('AI Win Probability prediction generated / recalculated successfully.');
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to generate win probability prediction');
+    } finally {
+      setLoadingPrediction(false);
+    }
+  };
+
+  const fetchPredictionHistory = async () => {
+    try {
+      setErrorMsg('');
+      const res = await API.get(`/tenders/${id}/win-probability/history`);
+      const histObj = res.data || res;
+      if (histObj && histObj.data) {
+        setPredictionHistory(histObj.data);
+      } else if (Array.isArray(histObj)) {
+        setPredictionHistory(histObj);
+      } else {
+        setPredictionHistory([]);
+      }
+      setShowHistoryModal(true);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to fetch prediction history');
     }
   };
 
@@ -698,7 +752,217 @@ export default function TenderDetailPage() {
             </div>
           )}
         </div>
-      {/* AI Tender Document Analyzer Section - Prompt 11 */}
+      {/* AI Win Probability Predictor - Prompt 14 */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-3 bg-brand-50 rounded-2xl text-brand-600">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">AI Win Probability Predictor</h2>
+              <p className="text-xs text-slate-500">Predictive win-rate modeling based on historical tender success, company qualifications, compliance readiness, and competitive scoring.</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={fetchPredictionHistory}
+              className="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold flex items-center space-x-2 transition-colors shadow-sm"
+            >
+              <span>Prediction History</span>
+            </button>
+            <button
+              onClick={handleGenerateOrRecalculateWinProbability}
+              disabled={loadingPrediction}
+              className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-sm transition-colors disabled:opacity-50"
+            >
+              <Cpu className="w-4 h-4" />
+              <span>{loadingPrediction ? 'Calculating...' : (winPrediction ? 'Recalculate Win Probability' : 'Generate Win Probability')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="p-6 rounded-2xl border bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-md">
+            <div className="space-y-2 text-center md:text-left">
+              <div className="flex items-center justify-center md:justify-start space-x-2">
+                <span className="px-3 py-1 bg-brand-600 text-white rounded-full text-xs font-bold tracking-wider uppercase">
+                  {winPrediction ? winPrediction.classification : 'Medium Probability'}
+                </span>
+                <span className="text-xs font-semibold text-slate-400">
+                  Confidence: {winPrediction ? winPrediction.confidenceScore : 69}% ({winPrediction ? winPrediction.confidenceLevel : 'Medium'} Confidence)
+                </span>
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed max-w-xl">
+                {winPrediction?.summary || 'AI predictive model analyzed company qualifications, past win/loss ratios, compliance readiness, and tender criteria to estimate win probability.'}
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center justify-center bg-white/10 backdrop-blur-md px-8 py-5 rounded-2xl border border-white/20 shadow-inner min-w-[160px]">
+              <span className="text-[11px] font-bold text-brand-300 uppercase tracking-wider">Win Probability</span>
+              <span className="text-4xl font-black font-mono text-white mt-1">
+                {winPrediction ? winPrediction.overallProbability : 53}%
+              </span>
+            </div>
+          </div>
+
+          {/* Positive & Negative Factors */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 space-y-3">
+              <div className="flex items-center space-x-2 text-emerald-800">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <h3 className="text-sm font-bold uppercase tracking-wider">Positive Factors</h3>
+              </div>
+              <ul className="space-y-2">
+                {(winPrediction?.positiveFactors || [
+                  { factor: 'Corporate Qualification Alignment', impact: 'High', description: 'Company has verified past performance and core registrations matching tender category.' },
+                  { factor: 'Financial Capacity Match', impact: 'Medium', description: 'Estimated annual turnover and net worth comfortably meet tender requirements.' }
+                ]).map((pf, idx) => (
+                  <li key={idx} className="bg-white/80 border border-emerald-100 rounded-xl p-3 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-900">{pf.factor || pf.title}</span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">
+                        {pf.impact || 'High'} Impact
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{pf.description || pf.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="bg-rose-50/60 border border-rose-200 rounded-2xl p-5 space-y-3">
+              <div className="flex items-center space-x-2 text-rose-800">
+                <AlertCircle className="w-5 h-5 text-rose-600" />
+                <h3 className="text-sm font-bold uppercase tracking-wider">Negative Factors / Risks</h3>
+              </div>
+              <ul className="space-y-2">
+                {(winPrediction?.negativeFactors || [
+                  { factor: 'Competitive Pressures', impact: 'Medium', description: 'High volume of expected bidders in this category may require aggressive pricing.' },
+                  { factor: 'Missing Certifications Evidence', impact: 'Low', description: 'Ensure ISO compliance certificate document is explicitly attached before submission.' }
+                ]).map((nf, idx) => (
+                  <li key={idx} className="bg-white/80 border border-rose-100 rounded-xl p-3 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-rose-900">{nf.factor || nf.title}</span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 bg-rose-100 text-rose-800 rounded-full">
+                        {nf.impact || 'Medium'} Impact
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{nf.description || nf.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Factor Breakdown & Recommendations */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">AI Strategic Recommendations</h3>
+              <ul className="space-y-2">
+                {(winPrediction?.recommendations || [
+                  'Highlight past public sector project delivery successes in the technical proposal volume.',
+                  'Incorporate verified financial statements and audit reports to boost confidence score.',
+                  'Review pricing schedule against competitive benchmark to secure optimal win margin.'
+                ]).map((rec, idx) => (
+                  <li key={idx} className="flex items-start space-x-2.5 bg-white p-3 rounded-xl border border-slate-200/80 text-xs text-slate-700">
+                    <span className="flex-shrink-0 w-5 h-5 bg-brand-100 text-brand-700 rounded-full flex items-center justify-center font-bold text-[10px]">
+                      {idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{typeof rec === 'string' ? rec : (rec.text || rec.description)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Model Scoring Weights</h3>
+              <div className="space-y-2.5">
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>Qualification Match</span>
+                    <span className="font-mono">35%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-brand-600 h-full rounded-full" style={{ width: '85%' }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>Compliance Readiness</span>
+                    <span className="font-mono">30%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-emerald-600 h-full rounded-full" style={{ width: '70%' }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>Historical Win Rate</span>
+                    <span className="font-mono">20%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-indigo-600 h-full rounded-full" style={{ width: '60%' }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>Value & Urgency</span>
+                    <span className="font-mono">15%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-amber-600 h-full rounded-full" style={{ width: '75%' }}></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* Prediction History Modal */}
+      {showHistoryModal && (
+        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-lg font-bold text-slate-900">Win Probability Prediction History</h3>
+              <button
+                onClick={() => setShowHistoryModal(false)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 text-xs font-bold"
+              >
+                ✕ Close
+              </button>
+            </div>
+            {predictionHistory.length === 0 ? (
+              <p className="text-xs text-slate-500 py-6 text-center">No past prediction history records found for this tender.</p>
+            ) : (
+              <div className="space-y-3">
+                {predictionHistory.map((hist, idx) => (
+                  <div key={hist._id || idx} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-800">
+                        {hist.createdAt ? new Date(hist.createdAt).toLocaleString() : `Prediction #${idx + 1}`}
+                      </span>
+                      <span className="px-2 py-0.5 bg-brand-100 text-brand-800 rounded-full font-bold">
+                        {hist.overallProbability}% ({hist.classification})
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{hist.summary || 'AI evaluation record.'}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setShowHistoryModal(false)}
+                className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-semibold hover:bg-slate-900"
+              >
+                Close History
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center space-x-3">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Sparkles, TrendingUp, Cpu, Globe, Lock } from 'lucide-react';
+import HomeChatbot from '../components/HomeChatbot';
 
 export default function LandingPage() {
   return (
@@ -82,7 +83,10 @@ export default function LandingPage() {
         <span>&copy; 2026 BidTender (BidPilot). All rights reserved.</span>
         <span className="font-mono text-slate-400 mt-2 sm:mt-0">v10.4 Enterprise</span>
       </footer>
+
+      <HomeChatbot />
     </div>
   );
 }
+
 
